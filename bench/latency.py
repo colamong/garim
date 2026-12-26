@@ -59,8 +59,10 @@ def percentile(values: Sequence[int], percent: float) -> int:
     return ordered[math.ceil(len(ordered) * percent / 100) - 1]
 
 
-def measure(texts: Sequence[str], calls: int = CALLS) -> dict[str, float | int]:
-    for index in range(WARMUP_CALLS):
+def measure(
+    texts: Sequence[str], calls: int = CALLS, warmup: int = WARMUP_CALLS
+) -> dict[str, float | int]:
+    for index in range(warmup):
         mask(texts[index % len(texts)])
     clock = time.perf_counter_ns
     durations = [0] * calls
@@ -77,12 +79,12 @@ def measure(texts: Sequence[str], calls: int = CALLS) -> dict[str, float | int]:
     }
 
 
-def run(path: Path = RESULT_PATH) -> dict[str, object]:
+def build_inputs(count: int = DISTINCT_INPUTS) -> dict[str, list[str]]:
     rng = Random(SEED)
-    inputs = {
-        "typical": typical_inputs(rng, DISTINCT_INPUTS),
-        **worst_inputs(rng, DISTINCT_INPUTS),
-    }
+    return {"typical": typical_inputs(rng, count), **worst_inputs(rng, count)}
+
+
+def run(path: Path = RESULT_PATH) -> dict[str, object]:
     result = {
         "cpu": _cpu_name(),
         "python": f"{platform.python_implementation()} {platform.python_version()}",
@@ -94,7 +96,8 @@ def run(path: Path = RESULT_PATH) -> dict[str, object]:
         "seed": SEED,
         "detectors": [Kind(detector.kind).value for detector in DETECTORS],
         "inputs": {
-            name: measure(texts, EXTRA_CALLS.get(name, CALLS)) for name, texts in inputs.items()
+            name: measure(texts, EXTRA_CALLS.get(name, CALLS))
+            for name, texts in build_inputs().items()
         },
     }
     path.parent.mkdir(exist_ok=True)

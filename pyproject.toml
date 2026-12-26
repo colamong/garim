@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "garim"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Mask Korean personal data and secrets in LLM input and streaming output"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,6 +12,21 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "colamong" }]
 dependencies = []
+keywords = ["pii", "korean", "llm", "streaming", "masking"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Natural Language :: Korean",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/colamong/garim"
+Changelog = "https://github.com/colamong/garim/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
