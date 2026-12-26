@@ -89,9 +89,9 @@ class NumberMatcher:
     """더 긴 번호의 일부가 아닌 번호를 찾는다. 이름표마다 모양이 하나다."""
 
     def __init__(self, shapes: Mapping[str, Shape]) -> None:
-        full = "|".join(f"(?P<{name}>{_full(shape)})" for name, shape in shapes.items())
-        self._full = re.compile(f"(?:{full}){_NOT_JOINED_ON_RIGHT}")
-        self._prefix = re.compile("|".join(_prefix(shape) for shape in shapes.values()))
+        forms = "|".join(f"(?P<{name}>{full(shape)})" for name, shape in shapes.items())
+        self._full = re.compile(f"(?:{forms}){_NOT_JOINED_ON_RIGHT}")
+        self._prefix = re.compile("|".join(prefix(shape) for shape in shapes.values()))
 
     def match(self, w: Window) -> re.Match[str] | Undecided:
         if joined_on_left(w.left):
@@ -116,18 +116,19 @@ def _right_edge_is_known(text: str, end: int) -> bool:
     return len(rest) == 2 or (len(rest) == 1 and rest not in DIGIT_JOINERS)
 
 
-def _full(shape: Shape) -> str:
+def full(shape: Shape) -> str:
+    """`shape`에 맞는 문자열의 정규식."""
     return "".join(
-        item if isinstance(item, str) else f"(?:{'|'.join(map(_full, item))})" for item in shape
+        item if isinstance(item, str) else f"(?:{'|'.join(map(full, item))})" for item in shape
     )
 
 
-def _prefix(shape: Shape) -> str:
+def prefix(shape: Shape) -> str:
     """`shape`에 맞는 문자열의 앞부분이면 `fullmatch`하는 정규식."""
     if not shape:
         return ""
-    item, rest = shape[0], _prefix(shape[1:])
+    item, rest = shape[0], prefix(shape[1:])
     if isinstance(item, str):
         return f"(?:{item}{rest})?"
-    branches = [*map(_prefix, item), _full([item]) + rest]
+    branches = [*map(prefix, item), full([item]) + rest]
     return f"(?:{'|'.join(branches)})"

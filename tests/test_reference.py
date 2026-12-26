@@ -28,3 +28,5 @@ def test_scanner_agrees_with_reference():
     assert {score for rule, score in rules if rule == "card"} == {60, 80}
     assert {score for rule, score in rules if rule == "account"} == {60, 70}
     assert rules["private_ip", 80] > 0
+    for name in ("aws", "github", "openai", "anthropic", "google", "slack", "jwt"):
+        assert rules[f"secret.{name}", 90] > 0

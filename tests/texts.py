@@ -2,6 +2,8 @@
 
 from random import Random
 
+from tests import fakes
+
 SEPARATORS = ["-", "-", " ", " ", ".", "", "", "–", "\u00a0", "--", ")", ") ", "\t", "\n", ","]
 GLUE = ["", "", "", " ", " ", ",", "-", ".", "\n", "\t", "(", ")", "+", ":", "=", "/", "A", "_"]
 WORDS = [
@@ -87,6 +89,13 @@ def _ip(rng: Random) -> str:
     return network + rng.choice([".", ".", ".", ".", "-", ".."]) + host
 
 
+def _secret(rng: Random) -> str:
+    value = fakes.jwt(rng) if rng.random() < 0.1 else fakes.secret(rng.choice(fakes.NAMES), rng)
+    if rng.random() < 0.2:
+        return value[: rng.randint(1, len(value))]
+    return value + "".join(rng.choices("aB9_-.", k=rng.choice([0, 0, 1, 2, 80])))
+
+
 def _number(rng: Random) -> str:
     return _digits(rng, rng.choice([1, 2, 6, 7, 10, 11, 13, 14, 80]))
 
@@ -99,7 +108,20 @@ def random_text(rng: Random) -> str:
     parts = []
     for _ in range(rng.randint(1, 8)):
         make = rng.choice(
-            [_rrn, _rrn, _phone, _phone, _card, _account, _account_list, _ip, _number, None, None]
+            [
+                _rrn,
+                _rrn,
+                _phone,
+                _phone,
+                _card,
+                _account,
+                _account_list,
+                _ip,
+                _secret,
+                _number,
+                None,
+                None,
+            ]
         )
         part = rng.choice(WORDS) if make is None else make(rng)
         if rng.random() < 0.05:

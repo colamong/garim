@@ -54,6 +54,19 @@ CARDS = [
     for first, groups in CARD_GROUPS.items()
     for rest in groups
 ]
+U = "[0-9A-Za-z_-]"
+SECRETS = {
+    "secret.aws": r"(?:AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}(?![0-9A-Za-z])",
+    "secret.github": rf"(?:gh[pousr]_[0-9A-Za-z]{{36}}|github_pat_\w{{30}}){U}*",
+    "secret.openai": rf"sk-(?:[0-9A-Za-z]{{20}}|(?:proj|svcacct|admin)-{U}{{20}}){U}*",
+    "secret.anthropic": rf"sk-ant-{U}{{20,}}",
+    "secret.google": rf"AIza{U}{{35,}}",
+    "secret.slack": rf"(?:xox[abeoprs]|xapp-\d)-[0-9A-Za-z-]{{10}}{U}*",
+    "secret.jwt": rf"eyJ{U}{{20,}}(?:\.{U}+)*",
+}
+SECRET_PATTERNS = {
+    rule: re.compile("(?<![0-9A-Za-z])" + body, re.ASCII) for rule, body in SECRETS.items()
+}
 ACCOUNT = re.compile(rf"{BEFORE}\d(?:-?\d){{9,13}}{AFTER}", re.ASCII)
 ACCOUNT_WORDS = re.compile(
     "계좌|통장|입금|송금|이체|신한|농협|카카오뱅크|토스뱅크|케이뱅크|새마을|신협|우체국|수협"
@@ -72,6 +85,7 @@ PRIVATE_NETWORKS = [
 def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
     plain = "".join(map(_plain, text))
     candidates = [
+        *_secrets(plain),
         *_rrns(plain, policy),
         *_cards(plain),
         *_phones(plain),
@@ -171,3 +185,9 @@ def _ips(text: str):
             continue
         if any(address in network for network in PRIVATE_NETWORKS):
             yield Finding(Kind.PRIVATE_IP, m.start(), m.end(), 80, "private_ip")
+
+
+def _secrets(text: str):
+    for rule, pattern in SECRET_PATTERNS.items():
+        for m in _matches(pattern, text):
+            yield Finding(Kind.SECRET, m.start(), m.end(), 90, rule)
