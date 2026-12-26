@@ -1,0 +1,99 @@
+"""전체 텍스트를 한 번에 보는 단순한 비교용 검출기.
+
+규칙을 설계 문서에서 따로 옮겨 적었다. 스캐너와 검출기 코드를 가져다 쓰지 않는다.
+"""
+
+import calendar
+import re
+import unicodedata
+
+from garim.model import Finding, Kind, Policy
+
+HYPHENS = "‐‑‒–—―−－"
+SPACES = "\u00a0\u2007\u202f\u3000"
+
+BEFORE = r"(?<![0-9A-Za-z])(?<![0-9][-.])"
+AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
+S = "[-. ]?"
+
+RRN = re.compile(rf"{BEFORE}(\d\d)(\d\d)(\d\d)([- ]?)([1-8])(\d{{5}})(\d){AFTER}", re.ASCII)
+RRN_WORDS = re.compile("주민등록번호|주민번호|외국인등록번호|외국인번호|생년월일")
+
+PHONE_FORMS = [
+    ("phone.mobile", "10", r"\d{4}"),
+    ("phone.mobile", "1[16789]", r"\d{3,4}"),
+    ("phone.landline", "2|3[123]|4[1234]|5[12345]|6[1234]", r"\d{3,4}"),
+    ("phone.internet", "70", r"\d{4}"),
+    ("phone.personal", r"50\d", r"\d{3,4}"),
+]
+PHONES = [
+    (
+        rule,
+        re.compile(
+            rf"{BEFORE}(?:\(0(?:{area})\)|0(?:{area})\)|0(?:{area})|\+82{S}(?:{area}))"
+            rf"{S}{exchange}{S}\d{{4}}{AFTER}",
+            re.ASCII,
+        ),
+    )
+    for rule, area, exchange in PHONE_FORMS
+]
+
+
+def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
+    plain = "".join(map(_plain, text))
+    candidates = [*_rrns(plain, policy), *_phones(plain)]
+    order = list(Kind)
+    candidates.sort(key=lambda finding: (finding.start, order.index(finding.kind)))
+
+    chosen: list[Finding] = []
+    for finding in candidates:
+        if finding.kind not in policy.kinds or finding.score < policy.thresholds[finding.kind]:
+            continue
+        if not chosen or finding.start >= chosen[-1].end:
+            chosen.append(finding)
+    return tuple(chosen)
+
+
+def _plain(ch: str) -> str:
+    if ch in HYPHENS:
+        return "-"
+    if ch in SPACES:
+        return " "
+    if "FULLWIDTH" in unicodedata.name(ch, "") and unicodedata.normalize("NFKC", ch).isalnum():
+        return unicodedata.normalize("NFKC", ch)
+    return ch
+
+
+def _matches(pattern: re.Pattern[str], text: str):
+    """겹치는 것까지 모든 시작 위치에서 찾는다."""
+    return filter(None, (pattern.match(text, start) for start in range(len(text))))
+
+
+def _rrns(text: str, policy: Policy):
+    for m in _matches(RRN, text):
+        yy, month, day, separator, gender, _, check = m.groups()
+        year = int(yy) + (1900 if int(gender) in (1, 2, 5, 6) else 2000)
+        month, day = int(month), int(day)
+        if not 1 <= month <= 12 or not 1 <= day <= calendar.monthrange(year, month)[1]:
+            continue
+        numbers = [int(ch) for ch in m.group() if ch.isdigit()]
+        weighted = sum(n * (i % 8 + 2) for i, n in enumerate(numbers[:12]))
+        expected = (11 - weighted % 11) % 10
+        if int(gender) >= 5:
+            expected = (expected + 2) % 10
+
+        score = 40
+        score += 20 if separator else 0
+        score += 30 if RRN_WORDS.search(text[max(0, m.start() - 32) : m.start()]) else 0
+        if int(check) == expected:
+            score += 20
+        elif (year, month, day) < policy.rrn_reform_date.timetuple()[:3]:
+            score -= 10
+        yield Finding(Kind.RRN, m.start(), m.end(), min(score, 100), "rrn")
+
+
+def _phones(text: str):
+    for rule, pattern in PHONES:
+        for m in _matches(pattern, text):
+            separated = re.search("[-. ()]", m.group())
+            yield Finding(Kind.PHONE, m.start(), m.end(), 80 if separated else 60, rule)

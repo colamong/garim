@@ -1,0 +1,27 @@
+"""스캐너와 비교용 검출기의 결과가 같다(설계 9.3절)."""
+
+from collections import Counter
+from random import Random
+
+from garim import scan
+from tests.reference import reference_scan
+from tests.test_invariance import EXAMPLES, POLICIES
+from tests.texts import random_text
+
+TEXTS = 10_000
+
+
+def test_scanner_agrees_with_reference():
+    rng = Random(8)
+    rules = Counter()
+    for text in [*EXAMPLES, *(random_text(rng) for _ in range(TEXTS))]:
+        policy = rng.choice(POLICIES)
+        findings = scan(text, policy)
+        assert findings == reference_scan(text, policy), repr(text)
+        rules.update((finding.rule, finding.score) for finding in findings)
+
+    print(sorted(rules.items()))
+    # 규칙마다 실제로 비교가 일어났는지 본다.
+    assert {score for rule, score in rules if rule == "rrn"} == set(range(30, 101, 10))
+    for name in ("mobile", "landline", "internet", "personal"):
+        assert {rules[f"phone.{name}", score] > 0 for score in (60, 80)} == {True}

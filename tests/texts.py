@@ -1,0 +1,52 @@
+"""시험용 무작위 문장. 맞는 번호, 조금 틀린 번호, 문맥 단어, 평범한 글을 섞는다."""
+
+from random import Random
+
+SEPARATORS = ["-", "-", " ", " ", ".", "", "", "–", "\u00a0", "--", ")", ") ", "\t", "\n", ","]
+GLUE = ["", "", "", " ", " ", ",", "-", ".", "\n", "\t", "(", ")", "+", ":", "=", "/", "A", "_"]
+WORDS = [
+    *["주민번호 ", "주민등록번호: ", "외국인등록번호 ", "외국인번호 ", "생년월일 ", "주민", "번호"],
+    *["전화 ", "입니다", "로 연락 주세요. ", "안녕하세요 ", "가", " 그리고 ", "。", "😀", "👩‍👩‍👧"],
+    *["hello ", "x", "https://example.com/?tel=", '{"phone":"', '"}', "**", "tel:", "v1.2.3 "],
+    *["2026-12-26", "1588-0000", "٣", "²", "\u200b", "ᄌ\u116e"],
+]
+PHONE_AREAS = ["010", "011", "019", "02", "031", "064", "070", "0507", "050", "012", "080"]
+PHONE_LEADS = ["", "", "", "(", "+82", "+82-", "+82 ", "+", "82"]
+
+
+def _digits(rng: Random, count: int) -> str:
+    return "".join(rng.choices("0123456789", k=count))
+
+
+def _rrn(rng: Random) -> str:
+    birth = f"{rng.randint(0, 99):02}{rng.randint(0, 13):02}{rng.randint(0, 32):02}"
+    return birth + rng.choice(SEPARATORS) + str(rng.randint(0, 9)) + _digits(rng, 6)
+
+
+def _phone(rng: Random) -> str:
+    lead = rng.choice(PHONE_LEADS)
+    area = rng.choice(PHONE_AREAS)
+    if lead.startswith("+") and rng.random() < 0.8:
+        area = area[1:]
+    middle = _digits(rng, rng.choice([3, 4, 4, 4, 5]))
+    last = _digits(rng, rng.choice([4, 4, 4, 4, 3, 5]))
+    return lead + area + rng.choice(SEPARATORS) + middle + rng.choice(SEPARATORS) + last
+
+
+def _number(rng: Random) -> str:
+    return _digits(rng, rng.choice([1, 2, 6, 7, 10, 11, 13, 14, 80]))
+
+
+def _to_fullwidth(text: str) -> str:
+    return "".join(chr(ord(ch) + 0xFEE0) if ch.isascii() and ch.isalnum() else ch for ch in text)
+
+
+def random_text(rng: Random) -> str:
+    parts = []
+    for _ in range(rng.randint(1, 8)):
+        make = rng.choice([_rrn, _rrn, _phone, _phone, _number, None, None])
+        part = rng.choice(WORDS) if make is None else make(rng)
+        if rng.random() < 0.05:
+            part = _to_fullwidth(part)
+        parts += [part, rng.choice(GLUE)]
+    return "".join(parts)
