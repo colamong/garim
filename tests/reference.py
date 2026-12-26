@@ -53,17 +53,25 @@ CARDS = [
     for first, groups in CARD_GROUPS.items()
     for rest in groups
 ]
+ACCOUNT = re.compile(rf"{BEFORE}\d(?:-?\d){{9,13}}{AFTER}", re.ASCII)
+ACCOUNT_WORDS = re.compile(
+    "계좌|통장|입금|송금|이체|신한|농협|카카오뱅크|토스뱅크|케이뱅크|새마을|신협|우체국|수협"
+    "|(?:국민|우리|하나|기업|부산|대구|광주|전북|경남|제주)은행|SC제일|씨티"
+)
+OTHER_NUMBER = re.compile("(?:고객|거래|승인|주문|송장)번호")
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
 
 
 def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
     plain = "".join(map(_plain, text))
-    candidates = [*_rrns(plain, policy), *_cards(plain), *_phones(plain)]
+    candidates = [*_rrns(plain, policy), *_cards(plain), *_phones(plain), *_accounts(plain)]
     order = list(Kind)
     candidates.sort(key=lambda f: (f.start, order.index(f.kind), f.end))
 
     chosen: list[Finding] = []
     for finding in candidates:
+        if finding.kind is Kind.ACCOUNT and not _looks_like_account(plain, finding, chosen):
+            continue
         if finding.kind not in policy.kinds or finding.score < policy.thresholds[finding.kind]:
             continue
         if not chosen or finding.start >= chosen[-1].end:
@@ -126,3 +134,17 @@ def _cards(text: str):
             separated = len(numbers) < len(m.group())
             worded = re.search("카드|card", text[max(0, m.start() - 32) : m.start()], re.IGNORECASE)
             yield Finding(Kind.CARD, m.start(), m.end(), 80 if separated or worded else 60, "card")
+
+
+def _accounts(text: str):
+    for m in _matches(ACCOUNT, text):
+        yield Finding(Kind.ACCOUNT, m.start(), m.end(), 70 if "-" in m.group() else 60, "account")
+
+
+def _looks_like_account(text: str, finding: Finding, chosen: list[Finding]) -> bool:
+    start = finding.start
+    if OTHER_NUMBER.search(text[max(0, start - 10) : start]):
+        return False
+    if ACCOUNT_WORDS.search(text[max(0, start - 32) : start]):
+        return True
+    return bool(chosen) and chosen[-1].kind is Kind.ACCOUNT and start - chosen[-1].end <= 32

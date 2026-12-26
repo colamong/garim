@@ -94,7 +94,7 @@ class NumberMatcher:
         self._prefix = re.compile("|".join(_prefix(shape) for shape in shapes.values()))
 
     def match(self, w: Window) -> re.Match[str] | Undecided:
-        if _joined_on_left(w.left):
+        if joined_on_left(w.left):
             return NO
         found = self._full.match(w.text)
         if found is not None:
@@ -104,7 +104,8 @@ class NumberMatcher:
         return NO
 
 
-def _joined_on_left(left: str) -> bool:
+def joined_on_left(left: str) -> bool:
+    """바로 왼쪽이 영문·숫자나 `숫자-`, `숫자.`이면 더 긴 번호의 일부로 본다."""
     if is_ascii_alnum(left[-1:]):
         return True
     return left[-1:] in DIGIT_JOINERS and left[-2:-1] in DIGITS
