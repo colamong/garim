@@ -41,6 +41,9 @@ def stream(text, size=1):
         ("010-0000-0000@example.com", LABEL),
         ("digit@example.com", LABEL),
         ("my.git@example.com", LABEL),
+        ("user@1.example.com", LABEL),
+        ("user@2x.example.com", LABEL),
+        ("user@v2.example.com", LABEL),
     ],
 )
 def test_masked(text, expected):
@@ -74,6 +77,12 @@ def test_kind_score_and_rule():
         "ssh://git@example.com/org/repo",
         "(git@example.com:org/repo)",
         "_git@example.com:org/repo_",
+        "pkg@1.0.0-rc.beta",
+        "pkg@19.0.0-canary.ab12cd34",
+        "@scope/pkg@v2.10.3-next.final 설치",
+        "icon@2x.png",
+        "logo-dark@3x.webp",
+        "icon@1.5x.png을 넣어 주세요",
     ],
 )
 def test_not_an_email(text):

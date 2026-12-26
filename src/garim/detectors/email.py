@@ -21,6 +21,9 @@ _LOCAL = r"[0-9A-Za-z][0-9A-Za-z._%+-]*+"
 _DOMAIN = r"[0-9A-Za-z][0-9A-Za-z-]*+(?:\.[0-9A-Za-z-]++)*"
 _CONFIRMED = re.compile(rf"{_LOCAL}@{_DOMAIN}?\.[A-Za-z]{{2}}")
 _UNFINISHED = re.compile(rf"{_LOCAL}(?:@(?:{_DOMAIN}\.?)?)?")
+# `pkg@1.0.0-rc.beta`는 패키지 버전, `icon@2x.png`는 배율이 붙은 그림 파일이다.
+# 두 글자에서 확정하므로 확장자도 앞 두 글자만 본다(png, jpg·jpeg, webp, gif, svg).
+_NOT_A_DOMAIN = re.compile(r"@(?:v?[0-9]+\.[0-9]+\.[0-9]|[0-9](?:\.[0-9])?x\.(?:pn|jp|we|gi|sv))")
 _LOCAL_BEFORE = re.compile(r"[0-9A-Za-z._%+-]*\Z")
 
 
@@ -34,6 +37,8 @@ class EmailDetector:
             return NO
         local, at, _ = w.text.partition("@")
         if at and _is_repository_user(w.left, local):
+            return NO
+        if at and _NOT_A_DOMAIN.match(w.text, len(local)):
             return NO
         if confirmed is not None:
             return Open(confirmed.end(), SCORE, "email", _TAIL)

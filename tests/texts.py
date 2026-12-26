@@ -111,7 +111,11 @@ def _secret(rng: Random) -> str:
 def _email(rng: Random) -> str:
     local = rng.choice(["user", "a.b+c", "git", "digit", "x-1", "010-0000-0000", "u" * 30])
     host = rng.choice(["example", "mail.example", "sub-1.example", "localhost", "1.2", "a..b"])
+    if rng.random() < 0.3:
+        host = rng.choice(["1.2.3-rc", "v10.0.1", "2x", "1.5x", "22x", "1.2.a"])
     end = rng.choice([".com", ".co.kr", ".invalid", ".c", "", ".1", ".com.", "-", ".example" * 25])
+    if rng.random() < 0.2:
+        end = rng.choice([".png", ".jpg", ".webp", ".p", ".pdf"])
     return f"{local}@{host}{end}"
 
 
