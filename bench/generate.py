@@ -21,7 +21,7 @@ from garim import Kind
 
 Split = Literal["tune", "test"]
 
-SEEDS: dict[Split, int] = {"tune": 20261226, "test": 20261227}
+SEEDS: dict[Split, int] = {"tune": 20261226, "test": 20261228}
 # 2090년대 출생만 쓰므로 체크섬 제도가 바뀐 날도 옮겨서 변경 전후를 모두 만든다.
 REFORM_DATE = date(2095, 10, 5)
 
@@ -365,6 +365,12 @@ def _other_part_version(rng: Random, index: int) -> str:
     return ".".join([rng.choice(["10.0", "192.168"]), *tail])
 
 
+def _four_part_version(rng: Random, _: int) -> str:
+    """앞자리를 고르게 뽑는다. 사설 대역과 모양이 같은 버전을 일부러 넣거나 빼지 않는다."""
+    build = rng.choice([rng.randrange(256), rng.randrange(20_000)])
+    return f"{rng.randint(1, 30)}.{rng.randrange(30)}.{build}.{rng.randrange(256)}"
+
+
 _FIRST = ["minsu", "jiyoung", "kim.hana", "s.lee", "dev", "park_jh", "cs-team", "yuna93", "h.choi"]
 _HOSTS = [
     "example.com",
@@ -389,7 +395,15 @@ def _mention(rng: Random, _: int) -> str:
 def _package(rng: Random, _: int) -> str:
     name = rng.choice(["react", "lodash", "@types/node", "next", "vite", "typescript", "left-pad"])
     numbers = ".".join(str(rng.randrange(30)) for _ in range(3))
-    return f"{name}@{numbers}{rng.choice(['', '', '', '-rc.1', '-beta.3', '-alpha.0'])}"
+    canary = f"-canary.{_text(rng, HEX, 8)}"
+    suffixes = ["", "", "", "-rc.1", "-beta.3", "-alpha.0", "-alpha.beta", "-next.final", canary]
+    return f"{name}@{numbers}{rng.choice(suffixes)}"
+
+
+def _scaled_image(rng: Random, _: int) -> str:
+    name = rng.choice(["icon", "logo", "btn_close", "bg-main", "banner01", "assets/img/profile"])
+    extension = rng.choice(["png", "png", "png", "jpg", "webp"])
+    return f"{name}@{rng.choice(['2x', '2x', '3x', '1.5x'])}.{extension}"
 
 
 def _git_address(rng: Random, _: int) -> str:
@@ -495,10 +509,11 @@ _FAKE: dict[Kind, list[tuple[str, int, Maker]]] = {
         ("short_base64", 60, _short_base64),
     ],
     Kind.EMAIL: [
-        ("mention", 75, _mention),
-        ("package", 75, _package),
-        ("git", 75, _git_address),
-        ("dotless_host", 75, _dotless_host),
+        ("mention", 60, _mention),
+        ("package", 60, _package),
+        ("asset", 60, _scaled_image),
+        ("git", 60, _git_address),
+        ("dotless_host", 60, _dotless_host),
     ],
     Kind.RRN: [
         ("barcode", 50, _barcode),
@@ -528,9 +543,10 @@ _FAKE: dict[Kind, list[tuple[str, int, Maker]]] = {
         ("unnamed_transaction", 15, _number(12)),
     ],
     Kind.PRIVATE_IP: [
-        ("public", 100, _public_ip),
-        ("out_of_range", 100, _out_of_range_ip),
-        ("version", 100, _other_part_version),
+        ("public", 75, _public_ip),
+        ("out_of_range", 75, _out_of_range_ip),
+        ("version", 75, _other_part_version),
+        ("four_part_version", 75, _four_part_version),
     ],
 }
 
@@ -558,6 +574,7 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "short_base64": ["nonce", "인코딩 값"],
         "mention": ["담당자", "멘션"],
         "package": ["패키지", "설치 버전"],
+        "asset": ["그림 파일", "아이콘"],
         "git": ["저장소", "clone 주소"],
         "dotless_host": ["접속 계정", "ssh"],
         "barcode": ["바코드", "상품 코드"],
@@ -570,6 +587,7 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "service": ["고객센터", "대표번호"],
         "date": ["날짜", "접수일"],
         "version": ["버전", "빌드"],
+        "four_part_version": ["버전", "빌드"],
         "short": ["전화번호", "내선"],
         "public": ["서버 IP", "접속 IP"],
         "out_of_range": ["서버 IP", "잘못된 값"],
@@ -604,6 +622,7 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "short_base64": ["IV", "세션 값"],
         "mention": ["작성자", "cc"],
         "package": ["의존성", "npm"],
+        "asset": ["이미지", "파일명"],
         "git": ["원격 저장소", "remote"],
         "dotless_host": ["접속 대상", "로그인 계정"],
         "barcode": ["EAN", "바코드 번호"],
@@ -616,6 +635,7 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "service": ["고객센터", "콜센터 번호"],
         "date": ["예약일", "방문 날짜"],
         "version": ["앱 버전", "펌웨어"],
+        "four_part_version": ["앱 버전", "펌웨어"],
         "short": ["연락처", "전화"],
         "public": ["외부 IP", "접속 기록"],
         "out_of_range": ["IP 주소", "입력값"],

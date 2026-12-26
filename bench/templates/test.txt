@@ -1,40 +1,40 @@
 # 시험용 문장 틀. 형식은 tune.txt 와 같다. 규칙을 고칠 때 이 파일을 보지 않는다.
-{label} = {value}
-네 {label} {value} 이렇게 되어 있어요
-안녕하세요, {label} 변경하려고요. 지금은 {value}로 되어 있습니다.
-상담사: {label} 말씀해 주세요.\n고객: {value}요. 천천히 다시 불러 드릴까요?
-{"type": "form", "fields": [{"name": "{label}", "value": "{value}"}]}
-## 접수 내용\n\n- {label}: {value}\n- 처리 상태: 대기
-> {label} {value}\n\n위 내용으로 접수했습니다.
-회신이 늦었습니다. 요청하신 {label}입니다.\n{value}\n감사합니다.
-{label}\t{value}\t완료
-통화 요약: 본인 확인 후 {label}({value})을 새로 등록함. 안내 문자 발송.
-혹시 {label} 이거 맞아요? {value}
-1. {label} - {value}\n2. 비고 - 없음
-<li>{label}: <b>{value}</b></li>
-고객님께서 남겨 주신 {label}은 "{value}"로 조회됩니다.
-Please update the record. {label}: {value}. Thanks!
-양식의 {label} 칸이 비어 있어서 문의했더니 담당자가 이렇게 답했습니다. "{value}"
-{label}/{value}/신규
-로그에 이렇게 남았어요 -> {label}={value}, retry=3
-답: {label}은 {value}이고 만료일은 따로 없습니다. 더 궁금한 점이 있으신가요?
-어머니 {label} {value}예요. 대신 신청해도 되나요?
-{value} <- {label}
-고객이 {value}를 불러 줌. {label}인지는 추가 확인 필요.
-"{value}"는 {label} 형식이 아닌 것 같다고 나와요.
-{value}, {label}, 신규 접수
-{"value": "{value}", "type": "{label}"}
-저장된 값은 {value}인데요, 이게 {label} 맞죠?
-{value}\n^ 제 {label}이에요
-{value}로 부탁드립니다.
-네, {value}요.
-조회 결과 1건: {value}
-{"result": ["{value}"], "count": 1}
-처음에 {value}라고 적었는데 틀렸나요?
-* {value}\n* 해당 없음
-The value I received was {value}, is that right?
-문자로 {value} 이렇게만 왔어요. 무슨 뜻인가요?
-아래 한 줄만 남기고 지워 주세요.\n{value}
-(1) {value} (2) 미정
-상담 메모 / {value} / 재연락 예정
-값이 바뀌었습니다: {value}.
+# 규칙을 고친 뒤 다시 재려면 이 틀을 tune.txt 로 옮기고 새로 쓴다.
+{label}: {value} (어제 등록)
+문의드립니다. 등록된 {label}이 {value}로 나오는데 예전 거예요.
+{label} 뒤에 {value} 라고 적으시면 됩니다.
+[요약] {label} {value}, 요청 사항은 배송 전 연락.
+Q. {label}가 뭐예요?\nA. {value}로 등록돼 있습니다.
+"{label}": "{value}",
+{label};{value};N
+### {label}\n{value}
+저 {label} 바뀌었어요! {value} 이걸로 해 주세요~
+이전 {label}은 지우고 {value}만 남겨 두었습니다.
+신청하신 분의 {label}은 {value}이며, 다른 정보는 확인되지 않았습니다.
+<td>{label}</td><td>{value}</td>
+export default { {label}: '{value}' }
+Here is the {label} you asked for: {value}
+☎ 상담 이력\n- 시간: 오후 3시\n- {label}: {value}\n- 결과: 완료
+{label}\n→ {value}
+직원 메모에 {label} 관련 내용이 한 줄 있었고, 그대로 옮기면 {value} 입니다.
+{label}은요, 음, {value}이에요.
+첨부한 파일 2쪽 {label} 란에 {value}라고 되어 있습니다
+가족 {label} 추가: {value} / 관계: 배우자
+{value}. 이게 새 {label}입니다.
+{value}(으)로 적힌 {label}을 찾았습니다.
+{value} | {label} | 확인 전
+적어 주신 {value}는 예전 {label}라서 쓸 수 없습니다.
+<b>{value}</b> <small>{label}</small>
+{value}가 맞는 {label}인지 여쭤봅니다.
+{value}라고 합니다.
+메모: {value}
+{value}만 복사해서 붙여 넣으세요.
+혹시 {value} 아시는 분 계세요?
+print("{value}")
+["{value}"]
+- [ ] {value} 확인하기
+Is {value} still valid?
+제가 받은 건 {value} 하나뿐이에요.
+그럼 {value}로 진행할게요!
+...{value}...
+결과: {value}\n끝.

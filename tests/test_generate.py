@@ -84,11 +84,11 @@ def test_group_sizes(split):
     }
     expected = {
         "secret": ["commit", "uuid", "file_hash", "css_name", "short_base64"],
-        "email": ["mention", "package", "git", "dotless_host"],
+        "email": ["mention", "package", "asset", "git", "dotless_host"],
         "rrn": ["barcode", "order", "invoice", "date_version", "customer", "bad_card"],
         "card": ["bad_luhn", "order", "invoice"],
         "phone": ["service", "date", "version", "short"],
-        "private_ip": ["public", "out_of_range", "version"],
+        "private_ip": ["public", "out_of_range", "version", "four_part_version"],
     }
     for kind, names in expected.items():
         assert groups(split, f"{kind}/fake/") == dict.fromkeys(names, 300 // len(names))
@@ -178,3 +178,16 @@ def test_fakes_are_really_fake(split):
             numbers = [int(ch) for ch in digits_of(number)]
             doubled = sum(n * 2 - 9 * (n > 4) for n in numbers[-2::-2])
             assert (sum(numbers[-1::-2]) + doubled) % 10 != 0
+
+
+def test_fakes_include_the_shapes_the_detectors_could_confuse():
+    """점 뒤가 글자로 끝나는 패키지 버전, 배율이 붙은 그림 파일, 네 자리 버전."""
+    texts = {
+        name: "\n".join(s.text for split in SPLITS for s in SAMPLES[split] if s.group == name)
+        for name in ("email/fake/package", "email/fake/asset", "private_ip/fake/four_part_version")
+    }
+
+    assert re.search(r"@\d+\.\d+\.\d+-\w+\.[a-z]{2}", texts["email/fake/package"])
+    assert re.search(r"@[23]x\.png", texts["email/fake/asset"])
+    versions = re.findall(r"\d+\.\d+\.\d+\.\d+", texts["private_ip/fake/four_part_version"])
+    assert len(versions) == 150
