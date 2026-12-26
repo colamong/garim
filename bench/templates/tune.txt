@@ -1,0 +1,25 @@
+# 조정용 문장 틀. 한 줄이 틀 하나이고 \n 은 줄바꿈이다.
+# {label} 이 {value} 보다 앞이면 before, 뒤면 after, 없으면 bare 묶음이다.
+{label}: {value}
+{label} {value} 맞나요?
+제 {label} 남깁니다. {value}입니다.
+고객: {label} 확인 부탁드려요.\n상담사: 네, {value} 맞으실까요?
+{"{label}": "{value}", "status": "ok"}
+- **{label}**: `{value}`
+[상담 기록] 고객이 {label} {value} 라고 말함. 추가 요청 없음.
+요약하면 {label}은(는) {value}이고, 나머지 항목은 비어 있습니다.
+A: {label} 다시 불러 주시겠어요?\nB: {value}이요.
+| 항목 | 내용 |\n|---|---|\n| {label} | {value} |
+어제 말씀하신 {label}, {value}로 처리했습니다.
+신청서 3쪽에 적힌 {label} 부분을 옮겨 적으면 다음과 같습니다.\n\n{value}
+{value} ({label})
+{value} 이거 제 {label}인데 바꿀 수 있나요?
+받은 내용: {value}\n종류: {label}
+방금 적어 주신 {value}, {label} 맞는지 봐 주세요.
+{value}
+확인해 보니 {value}입니다.
+답변드린 값은 {value}이며 오늘 안에 반영됩니다.
+{"id": 17, "value": "{value}"}
+```\n{value}\n```
+이거 뭔가요? {value}
+2건 중 첫 번째는 {value}, 두 번째는 아직 없습니다.

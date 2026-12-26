@@ -1,0 +1,12 @@
+{
+  "tune": {
+    "seed": 20261226,
+    "samples": 4200,
+    "sha256": "292b109173ed524a519baded801216555d408ad08dfc8cc66bef91c75365096a"
+  },
+  "test": {
+    "seed": 20261227,
+    "samples": 4200,
+    "sha256": "7cc850a1a84fc26737a63bf78ea5c47170c94a185506bc573790d6565fa7758e"
+  }
+}

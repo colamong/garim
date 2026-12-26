@@ -1,16 +1,18 @@
-"""`python -m bench latency`"""
+"""`python -m bench generate|latency`"""
 
 import argparse
 import json
 
-from bench import latency
+from bench import generate, latency
+
+COMMANDS = {"generate": generate.run, "latency": latency.run}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m bench")
-    parser.add_argument("command", choices=["latency"])
-    parser.parse_args()
-    print(json.dumps(latency.run(), ensure_ascii=False, indent=2))
+    parser.add_argument("command", choices=COMMANDS)
+    command = parser.parse_args().command
+    print(json.dumps(COMMANDS[command](), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
