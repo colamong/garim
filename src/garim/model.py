@@ -1,6 +1,7 @@
 """공개 타입: 항목, 정책, 결과, 예외."""
 
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
@@ -88,10 +89,10 @@ class Policy:
 
 
 def _member(enum: type[_E], value: object) -> _E:
-    try:
+    """잘못 넘긴 값이 원문일 수 있어 예외에는 쓸 수 있는 이름만 적는다."""
+    with suppress(ValueError):
         return enum(value)
-    except ValueError as error:
-        raise PolicyError(f"unknown {enum.__name__}: {value!r}") from error
+    raise PolicyError(f"unknown {enum.__name__}, expected one of: {', '.join(enum)}")
 
 
 def _checked_threshold(value: object) -> int:

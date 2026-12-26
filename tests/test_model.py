@@ -99,3 +99,12 @@ def test_finding_is_immutable_and_masked_unpacks():
 def test_exception_types():
     assert issubclass(PolicyError, ValueError)
     assert issubclass(StreamClosed, RuntimeError)
+
+
+@pytest.mark.parametrize("fields", [{"kinds": {"가짜 원문"}}, {"actions": {Kind.RRN: "가짜 원문"}}])
+def test_errors_name_the_choices_and_not_the_given_value(fields):
+    with pytest.raises(PolicyError, match="expected one of") as caught:
+        Policy(**fields)
+
+    assert "가짜 원문" not in str(caught.value)
+    assert caught.value.__context__ is None
