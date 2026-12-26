@@ -1,0 +1,45 @@
+`uv`로 가상환경을 만들고 의존성을 설치하세요.
+
+```bash
+uv venv --python 3.12
+uv pip install fastapi uvicorn[standard]
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+브라우저에서 http://localhost:8000/docs 를 열면 API 문서가 보입니다.
+---
+The error means the connection pool ran out of free connections. Increase `max_connections` or make sure every request releases its connection in a `finally` block. If the problem continues, check for long-running transactions in PostgreSQL.
+---
+설정 파일의 DB 주소를 {private_ip}:5432 로 바꾸고 서비스를 재시작하세요. `systemctl restart app.service` 뒤에 `journalctl -u app -n 50`으로 로그를 확인하면 됩니다.
+---
+You can reach the support team at {email} or by phone at {phone}. They usually answer within one business day. Please include the request ID and a short description of the problem.
+---
+```python
+def moving_average(values: list[float], window: int) -> list[float]:
+    total = sum(values[:window])
+    result = [total / window]
+    for index in range(window, len(values)):
+        total += values[index] - values[index - window]
+        result.append(total / window)
+    return result
+```
+
+시간 복잡도는 O(n)입니다. `window`가 0이면 ZeroDivisionError가 나니 먼저 검사하세요.
+---
+HTTP 429 응답은 요청이 너무 많다는 뜻입니다. `Retry-After` 헤더를 읽고 exponential backoff로 다시 시도하세요. 자세한 내용은 https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429 에 있습니다.
+---
+로그에 API 키가 그대로 남아 있습니다. `Authorization: Bearer {secret}` 부분을 지우고 키를 바로 폐기하세요. 그런 다음 환경 변수로 옮기고 git history도 정리해야 합니다.
+---
+Kubernetes에서 Pod가 CrashLoopBackOff 상태라면 `kubectl logs <pod> --previous`로 직전 로그를 먼저 보세요. OOMKilled라면 memory limit을 512Mi에서 1Gi로 올려 보시고, readinessProbe 설정도 확인하세요.
+---
+Here is the summary of the quarterly report. Revenue grew 12% year over year, driven by subscriptions. Operating costs stayed flat at $4.2M. The team recommends investing in onboarding, because new users who finish the tutorial stay 1.8 times longer.
+---
+```json
+{"name": "홍길동", "email": "{email}", "role": "admin", "createdAt": "2026-12-26T09:30:00Z"}
+```
+
+`createdAt`은 ISO 8601 형식이고 UTC 기준입니다. 한국 시간으로 보여 주려면 9시간을 더하세요.
+---
+React 19에서는 `useEffect` 안에서 데이터를 가져오는 대신 `use()`와 Suspense를 쓸 수 있습니다. 기존 코드를 한 번에 바꾸기보다 component 단위로 옮기는 편이 안전합니다.
+---
+commit 7f3a9c2e1b에서 회귀가 생겼습니다. `git bisect start`, `git bisect bad HEAD`, `git bisect good v2.13.0` 순서로 실행하면 원인 commit을 빠르게 찾을 수 있습니다.

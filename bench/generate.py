@@ -93,6 +93,11 @@ def generate(split: Split, seed: int) -> Iterator[Sample]:
                 yield Sample(text, (), f"{kind.value}/fake/{group}")
 
 
+def value_makers() -> dict[Kind, "Maker"]:
+    """항목마다 정답 값을 만드는 함수 하나."""
+    return {kind: groups[0][-1] for kind, groups in _GOLD.items()}
+
+
 def digest(samples: Iterable[Sample]) -> str:
     sha256 = hashlib.sha256()
     for sample in samples:

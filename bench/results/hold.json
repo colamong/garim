@@ -1,0 +1,32 @@
+{
+  "chunk_size": 4,
+  "seed": 20261226,
+  "target": {
+    "korean_p95": 30,
+    "max": 64
+  },
+  "pass": true,
+  "answers": {
+    "korean": {
+      "answers": 2400,
+      "held_moments": 6091,
+      "p50": 4,
+      "p95": 13,
+      "max": 17
+    },
+    "mixed": {
+      "answers": 2400,
+      "held_moments": 70944,
+      "p50": 4,
+      "p95": 12,
+      "max": 37
+    },
+    "stress": {
+      "answers": 4401,
+      "held_moments": 71449,
+      "p50": 11,
+      "p95": 63,
+      "max": 63
+    }
+  }
+}

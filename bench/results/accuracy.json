@@ -21,6 +21,15 @@
           1.0
         ]
       },
+      "judged_recall": {
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
+        "ci95": [
+          0.987,
+          1.0
+        ]
+      },
       "extra_characters": 0,
       "target": {
         "precision": 0.98,
@@ -39,6 +48,15 @@
         ]
       },
       "recall": {
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
+        "ci95": [
+          0.987,
+          1.0
+        ]
+      },
+      "judged_recall": {
         "success": 300,
         "total": 300,
         "value": 1.0,
@@ -73,6 +91,15 @@
           0.991
         ]
       },
+      "judged_recall": {
+        "success": 294,
+        "total": 300,
+        "value": 0.98,
+        "ci95": [
+          0.957,
+          0.991
+        ]
+      },
       "extra_characters": 0,
       "target": {
         "precision": 0.98,
@@ -91,6 +118,15 @@
         ]
       },
       "recall": {
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
+        "ci95": [
+          0.987,
+          1.0
+        ]
+      },
+      "judged_recall": {
         "success": 300,
         "total": 300,
         "value": 1.0,
@@ -125,6 +161,15 @@
           1.0
         ]
       },
+      "judged_recall": {
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
+        "ci95": [
+          0.987,
+          1.0
+        ]
+      },
       "extra_characters": 0,
       "target": {
         "precision": 0.98,
@@ -151,6 +196,15 @@
           0.841
         ]
       },
+      "judged_recall": {
+        "success": 240,
+        "total": 270,
+        "value": 0.8889,
+        "ci95": [
+          0.846,
+          0.921
+        ]
+      },
       "extra_characters": 0,
       "target": {
         "precision": 0.9,
@@ -169,6 +223,15 @@
         ]
       },
       "recall": {
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
+        "ci95": [
+          0.987,
+          1.0
+        ]
+      },
+      "judged_recall": {
         "success": 300,
         "total": 300,
         "value": 1.0,

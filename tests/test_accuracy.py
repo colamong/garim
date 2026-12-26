@@ -38,6 +38,7 @@ def test_account_is_judged_on_words_before_the_number():
     assert passes(failing)["account"] is False
     assert passes(passing)["account"] is True
     assert passing["kinds"]["account"]["recall"]["value"] == 0.5
+    assert passing["kinds"]["account"]["judged_recall"]["value"] == 0.85
 
 
 def test_rates_carry_counts_and_intervals():

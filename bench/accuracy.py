@@ -35,6 +35,7 @@ def summarize(report: Report) -> dict[str, dict[str, object]]:
         kinds[kind.value] = {
             "precision": _rate(result.precision),
             "recall": _rate(result.recall),
+            "judged_recall": _rate(judged),
             "extra_characters": result.extra_characters,
             "target": {"precision": precision_target, "recall": recall_target},
             "pass": result.precision.value >= precision_target and judged.value >= recall_target,
