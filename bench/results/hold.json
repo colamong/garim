@@ -23,7 +23,7 @@
     },
     "stress": {
       "answers": 4401,
-      "held_moments": 71449,
+      "held_moments": 70153,
       "p50": 11,
       "p95": 63,
       "max": 63
