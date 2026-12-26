@@ -25,3 +25,4 @@ def test_scanner_agrees_with_reference():
     assert {score for rule, score in rules if rule == "rrn"} == set(range(30, 101, 10))
     for name in ("mobile", "landline", "internet", "personal"):
         assert {rules[f"phone.{name}", score] > 0 for score in (60, 80)} == {True}
+    assert {score for rule, score in rules if rule == "card"} == {60, 80}

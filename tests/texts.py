@@ -6,6 +6,7 @@ SEPARATORS = ["-", "-", " ", " ", ".", "", "", "–", "\u00a0", "--", ")", ") ",
 GLUE = ["", "", "", " ", " ", ",", "-", ".", "\n", "\t", "(", ")", "+", ":", "=", "/", "A", "_"]
 WORDS = [
     *["주민번호 ", "주민등록번호: ", "외국인등록번호 ", "외국인번호 ", "생년월일 ", "주민", "번호"],
+    *["카드 ", "card: ", "CARD "],
     *["전화 ", "입니다", "로 연락 주세요. ", "안녕하세요 ", "가", " 그리고 ", "。", "😀", "👩‍👩‍👧"],
     *["hello ", "x", "https://example.com/?tel=", '{"phone":"', '"}', "**", "tel:", "v1.2.3 "],
     *["2026-12-26", "1588-0000", "٣", "²", "\u200b", "ᄌ\u116e"],
@@ -33,6 +34,38 @@ def _phone(rng: Random) -> str:
     return lead + area + rng.choice(SEPARATORS) + middle + rng.choice(SEPARATORS) + last
 
 
+CARD_SHAPES = [
+    ("4", (4, 4, 4, 4)),
+    ("4", (4, 4, 4, 4, 3)),
+    ("55", (4, 4, 4, 4)),
+    ("2500", (4, 4, 4, 4)),
+    ("3530", (4, 4, 4, 4)),
+    ("9", (4, 4, 4, 4)),
+    ("62", (4, 4, 4, 4)),
+    ("62", (4, 4, 4, 4, 1)),
+    ("62", (4, 4, 4, 4, 2)),
+    ("62", (4, 4, 4, 4, 3)),
+    ("37", (4, 6, 5)),
+    ("36", (4, 6, 4)),
+    ("302", (4, 6, 4)),
+    ("7", (4, 4, 4, 4)),
+]
+
+
+def _card(rng: Random) -> str:
+    prefix, groups = rng.choice(CARD_SHAPES)
+    number = prefix + _digits(rng, sum(groups) - len(prefix) - 1)
+    # 끝자리 10개 중 하나만 Luhn을 통과한다. 통과하는 번호가 넉넉히 나오게 맞춘다.
+    doubled = [int(ch) * (1 + (i % 2 == 0)) for i, ch in enumerate(reversed(number))]
+    number += str(-sum(n // 10 + n % 10 for n in doubled) % 10 if rng.random() < 0.7 else 0)
+    separator = rng.choice(SEPARATORS)
+    parts = []
+    for size in groups:
+        parts.append(number[:size])
+        number = number[size:]
+    return separator.join(parts)
+
+
 def _number(rng: Random) -> str:
     return _digits(rng, rng.choice([1, 2, 6, 7, 10, 11, 13, 14, 80]))
 
@@ -44,7 +77,7 @@ def _to_fullwidth(text: str) -> str:
 def random_text(rng: Random) -> str:
     parts = []
     for _ in range(rng.randint(1, 8)):
-        make = rng.choice([_rrn, _rrn, _phone, _phone, _number, None, None])
+        make = rng.choice([_rrn, _rrn, _phone, _phone, _card, _number, None, None])
         part = rng.choice(WORDS) if make is None else make(rng)
         if rng.random() < 0.05:
             part = _to_fullwidth(part)

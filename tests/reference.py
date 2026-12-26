@@ -38,12 +38,29 @@ PHONES = [
     for rule, area, exchange in PHONE_FORMS
 ]
 
+CARD_GROUPS = {
+    r"4\d{3}": [(4, 4, 4), (4, 4, 4, 3)],
+    r"5[1-5]\d\d": [(4, 4, 4)],
+    r"(?:222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)": [(4, 4, 4)],
+    r"3[47]\d\d": [(6, 5)],
+    r"(?:30[0-5]\d|3[68]\d\d)": [(6, 4)],
+    r"(?:352[89]|35[3-8]\d)": [(4, 4, 4)],
+    r"62\d\d": [(4, 4, 4), (4, 4, 4, 1), (4, 4, 4, 2), (4, 4, 4, 3)],
+    r"9\d{3}": [(4, 4, 4)],
+}
+CARDS = [
+    re.compile(BEFORE + first + "".join(rf"[- ]?\d{{{n}}}" for n in rest) + AFTER, re.ASCII)
+    for first, groups in CARD_GROUPS.items()
+    for rest in groups
+]
+LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
+
 
 def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
     plain = "".join(map(_plain, text))
-    candidates = [*_rrns(plain, policy), *_phones(plain)]
+    candidates = [*_rrns(plain, policy), *_cards(plain), *_phones(plain)]
     order = list(Kind)
-    candidates.sort(key=lambda finding: (finding.start, order.index(finding.kind)))
+    candidates.sort(key=lambda f: (f.start, order.index(f.kind), f.end))
 
     chosen: list[Finding] = []
     for finding in candidates:
@@ -97,3 +114,15 @@ def _phones(text: str):
         for m in _matches(pattern, text):
             separated = re.search("[-. ()]", m.group())
             yield Finding(Kind.PHONE, m.start(), m.end(), 80 if separated else 60, rule)
+
+
+def _cards(text: str):
+    for pattern in CARDS:
+        for m in _matches(pattern, text):
+            numbers = [int(ch) for ch in m.group() if ch.isdigit()]
+            total = sum(numbers[-1::-2]) + sum(LUHN_DOUBLED[n] for n in numbers[-2::-2])
+            if total % 10:
+                continue
+            separated = len(numbers) < len(m.group())
+            worded = re.search("카드|card", text[max(0, m.start() - 32) : m.start()], re.IGNORECASE)
+            yield Finding(Kind.CARD, m.start(), m.end(), 80 if separated or worded else 60, "card")

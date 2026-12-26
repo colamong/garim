@@ -64,7 +64,7 @@ def test_plain_korean_is_released_immediately():
 def test_impossible_candidate_is_released_before_it_ends():
     masker = StreamMasker(POLICY)
 
-    assert masker.feed("9099").text == "9099"
+    assert masker.feed("8099").text == "8099"
     assert masker.held == 0
 
 
