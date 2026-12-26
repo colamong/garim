@@ -98,7 +98,11 @@ def test_foreigner_checksum_adds_two(resident, foreigner):
 
 
 @pytest.mark.parametrize(
-    "word", ["주민등록번호", "주민번호", "외국인등록번호", "외국인번호", "생년월일"]
+    "word",
+    [
+        *["주민등록번호", "주민번호", "외국인등록번호", "외국인번호", "생년월일"],
+        *["주민등록 번호", "주민 번호", "외국인등록 번호", "외국인 번호"],
+    ],
 )
 def test_context_words(word):
     assert score(f"{word}: 9001013000002") == 60

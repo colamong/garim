@@ -18,7 +18,7 @@ AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
 S = "[-. ]?"
 
 RRN = re.compile(rf"{BEFORE}(\d\d)(\d\d)(\d\d)([- ]?)([1-8])(\d{{5}})(\d){AFTER}", re.ASCII)
-RRN_WORDS = re.compile("주민등록번호|주민번호|외국인등록번호|외국인번호|생년월일")
+RRN_WORDS = re.compile("(?:주민|주민등록|외국인|외국인등록) ?번호|생년월일")
 
 PHONE_FORMS = [
     ("phone.mobile", "10", r"\d{4}"),
@@ -174,9 +174,15 @@ def _looks_like_account(text: str, finding: Finding, chosen: list[Finding]) -> b
     start = finding.start
     if OTHER_NUMBER.search(text[max(0, start - 10) : start]):
         return False
-    if ACCOUNT_WORDS.search(text[max(0, start - 32) : start]):
+    # 마지막으로 나온 다른 번호 이름 뒤에 계좌 단어나 직전 계좌가 있어야 한다.
+    left = max(0, start - 32)
+    names = [m.start() for m in OTHER_NUMBER.finditer(text[left:start])]
+    after_name = left + (names[-1] if names else 0)
+    if ACCOUNT_WORDS.search(text[after_name:start]):
         return True
-    return bool(chosen) and chosen[-1].kind is Kind.ACCOUNT and start - chosen[-1].end <= 32
+    if not chosen or chosen[-1].kind is not Kind.ACCOUNT:
+        return False
+    return start - chosen[-1].end <= 32 and (not names or chosen[-1].end > after_name)
 
 
 def _ips(text: str):

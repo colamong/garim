@@ -5,7 +5,10 @@ from datetime import date
 from garim.detectors.base import DIGITS, NO, Answer, Hit, NumberMatcher, Undecided, Window, digits
 from garim.model import MAX_SCORE, Kind, Policy
 
-CONTEXT_WORDS = ("주민등록번호", "주민번호", "외국인등록번호", "외국인번호", "생년월일")
+CONTEXT_WORDS = (
+    *("주민등록번호", "주민번호", "외국인등록번호", "외국인번호", "생년월일"),
+    *("주민등록 번호", "주민 번호", "외국인등록 번호", "외국인 번호"),
+)
 
 VALID_DATE = 40
 SEPARATOR_BONUS = 20

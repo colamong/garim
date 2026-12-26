@@ -54,9 +54,18 @@ class AccountDetector:
 
 
 def _has_context(w: Window) -> bool:
-    nearby = w.left[-OTHER_NAME_REACH:]
-    if any(name in nearby for name in OTHER_NUMBER_NAMES):
+    """번호에 가장 가까운 단서가 계좌인지 본다.
+
+    `이체 거래번호`처럼 계좌 단어 뒤에 다른 번호의 이름이 오면 그 이름이 번호를 가리킨다.
+    """
+    other_name = _last_position(w.left, OTHER_NUMBER_NAMES)
+    if other_name >= 0 and any(name in w.left[-OTHER_NAME_REACH:] for name in OTHER_NUMBER_NAMES):
         return False
+    evidence = _last_position(w.left, CONTEXT_WORDS)
     if w.prev_kind is Kind.ACCOUNT and w.prev_gap <= LEFT_CONTEXT:
-        return True
-    return any(word in w.left for word in CONTEXT_WORDS)
+        evidence = max(evidence, len(w.left) - w.prev_gap)
+    return evidence > other_name
+
+
+def _last_position(text: str, words: tuple[str, ...]) -> int:
+    return max(text.rfind(word) for word in words)

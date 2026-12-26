@@ -109,9 +109,18 @@ def test_other_number_names_right_before_the_number(name):
     number = "110-000-000001"
 
     assert not scan(f"계좌이체 {name}: {number}")
-    assert not scan(f"계좌이체 {name}" + " " * 6 + number)
-    assert scan(f"계좌이체 {name}" + " " * 7 + number)
+    assert not scan(f"{name} 계좌 {number}")
     assert len(scan(f"계좌 {number}, {name} {number}")) == 1
+
+
+@pytest.mark.parametrize("name", ["고객번호", "거래번호", "승인번호", "주문번호", "송장번호"])
+def test_account_word_that_names_another_number_is_not_context(name):
+    """`이체 거래번호`의 `이체`는 거래번호를 꾸미는 말이다. 번호와 떨어져 있어도 같다."""
+    number = "110-000-000001"
+
+    assert not scan(f"이체 {name} 다시 불러 주시겠어요? {number}")
+    assert not scan(f"계좌 {number}, 이체 {name} 알려 주세요. {number}")[1:]
+    assert scan(f"{name} 말고 계좌를 불러 주시겠어요? {number}")
 
 
 def test_number_without_context_is_released_immediately():
