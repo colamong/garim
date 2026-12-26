@@ -81,7 +81,7 @@ def test_last_octet_waits_for_the_next_digit():
 
 
 def test_public_address_is_released_immediately():
-    masker = StreamMasker()
+    masker = StreamMasker(Policy(kinds=frozenset({Kind.PRIVATE_IP})))
 
     assert masker.feed("172.3").text == ""
     assert masker.feed("2").text == "172.32"

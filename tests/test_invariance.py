@@ -1,7 +1,6 @@
 """어떻게 쪼개 넣어도 일괄 결과와 같다(설계 9.3절)."""
 
 import os
-import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -10,9 +9,9 @@ from random import Random
 
 import pytest
 
-import garim.scanner
 from garim import Action, Kind, Masked, Policy, StreamMasker, mask
-from garim.detectors.base import NO, WAIT, WINDOW, Open
+from garim.detectors.base import WINDOW
+from tests import fakes
 from tests.splits import random_splits, two_splits
 from tests.texts import random_text
 
@@ -34,6 +33,7 @@ EXAMPLES = [
     "카드 4111-1111-1111-1111, 4111 1111 1111 1111 0",
     "계좌 110-000-000001, 110-000-000002, 거래번호 110000000003",
     "http://192.168.0.1:8080/ 10.0.0.256 172.31.0.1.",
+    "user@example.com. git@example.com:org/repo pkg@1.2.3",
     "",
 ]
 
@@ -131,38 +131,28 @@ def test_checking_chunks_separately_is_caught(cases):
     assert compare_with_batch(ChunkByChunkMasker, cases).mismatches
 
 
-class LongValueDetector:
-    """접두 확정을 쓰는 가짜 검출기. `key.`에 이어지는 6자를 보면 확정한다."""
-
-    kind = Kind.SECRET
-    first = frozenset("k")
-    _full = re.compile(r"key\.[a-z0-9]{6}")
-    _tail = frozenset("abcdefghijklmnopqrstuvwxyz0123456789.")
-
-    def match(self, w, policy):
-        if w.left[-1:].isalnum():
-            return NO
-        if self._full.match(w.text):
-            return Open(10, 90, "long", self._tail)
-        partial = w.text[:4] == "key."[: len(w.text)] and re.fullmatch("[a-z0-9]*", w.text[4:])
-        return WAIT if partial and not w.at_end else NO
-
-
-def test_values_longer_than_the_window(monkeypatch):
-    detectors = (LongValueDetector(), *garim.scanner.DETECTORS)
-    monkeypatch.setattr(garim.scanner, "DETECTORS", detectors)
+def test_values_longer_than_the_window():
     rng = Random(6)
+
+    def long_value() -> str:
+        size = rng.choice([1, 40, 200])
+        return rng.choice(
+            [
+                fakes.jwt(rng),
+                fakes.secret(rng.choice(fakes.NAMES), rng) + "aB9_-" * size,
+                "user@" + "sub." * size + "example.com",
+                "user@" + "b" * rng.randint(50, 64) + ".com",
+                "u" * rng.randint(50, 70) + "@example.com",
+            ]
+        )
 
     def cases():
         for _ in range(RANDOM_SPLITS):
-            length = rng.choice([3, 6, 7, 40, 200])
-            value = "key." + "".join(rng.choices("abc019.", k=length))
-            after = rng.choice(["", ".", "..", ". ", "입니다", "-", "010-0000-0000", " key.abcdef"])
-            text = random_text(rng) + value + after + random_text(rng)
+            after = rng.choice(["", ".", "..", ". ", "입니다", "-", "@", " 010-0000-0000"])
+            text = random_text(rng) + long_value() + after + random_text(rng)
             yield random_splits(text, rng), rng.choice(POLICIES)
 
-    report = compare_with_batch(StreamMasker, cases())
-    assert_same(report)
+    assert_same(compare_with_batch(StreamMasker, cases()))
 
 
 ALNUM_LINE_LENGTH = 1_000_000

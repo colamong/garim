@@ -67,6 +67,7 @@ SECRETS = {
 SECRET_PATTERNS = {
     rule: re.compile("(?<![0-9A-Za-z])" + body, re.ASCII) for rule, body in SECRETS.items()
 }
+EMAIL = re.compile(r"([0-9A-Za-z][0-9A-Za-z._%+-]*)@[0-9A-Za-z][0-9A-Za-z-]*((?:\.[0-9A-Za-z-]+)+)")
 ACCOUNT = re.compile(rf"{BEFORE}\d(?:-?\d){{9,13}}{AFTER}", re.ASCII)
 ACCOUNT_WORDS = re.compile(
     "계좌|통장|입금|송금|이체|신한|농협|카카오뱅크|토스뱅크|케이뱅크|새마을|신협|우체국|수협"
@@ -86,6 +87,7 @@ def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
     plain = "".join(map(_plain, text))
     candidates = [
         *_secrets(plain),
+        *_emails(plain),
         *_rrns(plain, policy),
         *_cards(plain),
         *_phones(plain),
@@ -191,3 +193,19 @@ def _secrets(text: str):
     for rule, pattern in SECRET_PATTERNS.items():
         for m in _matches(pattern, text):
             yield Finding(Kind.SECRET, m.start(), m.end(), 90, rule)
+
+
+def _emails(text: str):
+    for m in _matches(EMAIL, text):
+        local, labels = m.groups()
+        # `git@`은 저장소 주소다. 아이디 중간에서 시작한 경우도 전체 아이디로 본다.
+        whole = re.search(r"[0-9A-Za-z._%+-]*\Z", text[: m.start()]).group() + local
+        if re.search(r"\.[A-Za-z]{2}", labels) and whole.lstrip("._%+-") != "git":
+            yield Finding(Kind.EMAIL, m.start(), m.end(), 80, "email")
+
+
+def has_long_email(text: str) -> bool:
+    """창 하나를 넘는 이메일. 앞 글자가 남을 수 있어 비교에서 뺀다(설계 5.2절)."""
+    plain = "".join(map(_plain, text))
+    addresses = re.findall(r"[0-9A-Za-z._%+-]+@[0-9A-Za-z.-]*", plain)
+    return any(len(address) >= 64 for address in addresses)

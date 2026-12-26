@@ -62,7 +62,8 @@ def test_plain_korean_is_released_immediately():
 
 
 def test_impossible_candidate_is_released_before_it_ends():
-    masker = StreamMasker(POLICY)
+    # 이메일을 켜면 영문·숫자는 모두 아이디 후보라 띄어쓰기까지 붙잡는다.
+    masker = StreamMasker(Policy(kinds=frozenset(Kind) - {Kind.EMAIL}))
 
     assert masker.feed("8099").text == "8099"
     assert masker.held == 0

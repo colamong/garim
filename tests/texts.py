@@ -12,7 +12,19 @@ WORDS = [
     *["거래번호 ", "주문번호: ", "고객번호"],
     *["카드 ", "card: ", "CARD "],
     *["전화 ", "입니다", "로 연락 주세요. ", "안녕하세요 ", "가", " 그리고 ", "。", "😀", "👩‍👩‍👧"],
-    *["hello ", "x", "https://example.com/?tel=", '{"phone":"', '"}', "**", "tel:", "v1.2.3 "],
+    *[
+        "hello ",
+        "x",
+        "https://example.com/?tel=",
+        '{"phone":"',
+        '"}',
+        "**",
+        "tel:",
+        "v1.2.3 ",
+        "@",
+        "@mention ",
+        "pkg@1.2.3 ",
+    ],
     *["2026-12-26", "1588-0000", "٣", "²", "\u200b", "ᄌ\u116e"],
 ]
 PHONE_AREAS = ["010", "011", "019", "02", "031", "064", "070", "0507", "050", "012", "080"]
@@ -96,6 +108,13 @@ def _secret(rng: Random) -> str:
     return value + "".join(rng.choices("aB9_-.", k=rng.choice([0, 0, 1, 2, 80])))
 
 
+def _email(rng: Random) -> str:
+    local = rng.choice(["user", "a.b+c", "git", "digit", "x-1", "010-0000-0000", "u" * 30])
+    host = rng.choice(["example", "mail.example", "sub-1.example", "localhost", "1.2", "a..b"])
+    end = rng.choice([".com", ".co.kr", ".invalid", ".c", "", ".1", ".com.", "-", ".example" * 25])
+    return f"{local}@{host}{end}"
+
+
 def _number(rng: Random) -> str:
     return _digits(rng, rng.choice([1, 2, 6, 7, 10, 11, 13, 14, 80]))
 
@@ -118,6 +137,7 @@ def random_text(rng: Random) -> str:
                 _account_list,
                 _ip,
                 _secret,
+                _email,
                 _number,
                 None,
                 None,
