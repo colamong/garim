@@ -1,6 +1,6 @@
 {
   "split": "test",
-  "dataset_sha256": "7cc850a1a84fc26737a63bf78ea5c47170c94a185506bc573790d6565fa7758e",
+  "dataset_sha256": "177adfed4d5b0a52f6dac3ab7da4d8e1a1d1f0ba9996876d94ddf5bd83550f72",
   "kinds": {
     "secret": {
       "precision": {
@@ -74,30 +74,30 @@
     },
     "rrn": {
       "precision": {
-        "success": 294,
-        "total": 296,
-        "value": 0.9932,
+        "success": 295,
+        "total": 300,
+        "value": 0.9833,
         "ci95": [
-          0.976,
-          0.998
+          0.962,
+          0.993
         ]
       },
       "recall": {
-        "success": 294,
+        "success": 295,
         "total": 300,
-        "value": 0.98,
+        "value": 0.9833,
         "ci95": [
-          0.957,
-          0.991
+          0.962,
+          0.993
         ]
       },
       "judged_recall": {
-        "success": 294,
+        "success": 295,
         "total": 300,
-        "value": 0.98,
+        "value": 0.9833,
         "ci95": [
-          0.957,
-          0.991
+          0.962,
+          0.993
         ]
       },
       "extra_characters": 0,
@@ -110,11 +110,11 @@
     "card": {
       "precision": {
         "success": 300,
-        "total": 301,
-        "value": 0.9967,
+        "total": 303,
+        "value": 0.9901,
         "ci95": [
-          0.981,
-          0.999
+          0.971,
+          0.997
         ]
       },
       "recall": {
@@ -179,30 +179,30 @@
     },
     "account": {
       "precision": {
-        "success": 240,
-        "total": 255,
-        "value": 0.9412,
+        "success": 248,
+        "total": 263,
+        "value": 0.943,
         "ci95": [
-          0.905,
-          0.964
+          0.908,
+          0.965
         ]
       },
       "recall": {
-        "success": 240,
+        "success": 248,
         "total": 300,
-        "value": 0.8,
+        "value": 0.8267,
         "ci95": [
-          0.751,
-          0.841
+          0.78,
+          0.865
         ]
       },
       "judged_recall": {
-        "success": 240,
+        "success": 248,
         "total": 270,
-        "value": 0.8889,
+        "value": 0.9185,
         "ci95": [
-          0.846,
-          0.921
+          0.88,
+          0.946
         ]
       },
       "extra_characters": 0,
@@ -215,11 +215,11 @@
     "private_ip": {
       "precision": {
         "success": 300,
-        "total": 300,
-        "value": 1.0,
+        "total": 301,
+        "value": 0.9967,
         "ci95": [
-          0.987,
-          1.0
+          0.981,
+          0.999
         ]
       },
       "recall": {
@@ -314,38 +314,47 @@
     },
     "email/fake/mention": {
       "success": 0,
-      "total": 75,
+      "total": 60,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.049
+        0.06
       ]
     },
     "email/fake/package": {
       "success": 0,
-      "total": 75,
+      "total": 60,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.049
+        0.06
+      ]
+    },
+    "email/fake/asset": {
+      "success": 0,
+      "total": 60,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.06
       ]
     },
     "email/fake/git": {
       "success": 0,
-      "total": 75,
+      "total": 60,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.049
+        0.06
       ]
     },
     "email/fake/dotless_host": {
       "success": 0,
-      "total": 75,
+      "total": 60,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.049
+        0.06
       ]
     },
     "rrn/gold/separator": {
@@ -367,30 +376,30 @@
       ]
     },
     "rrn/gold/bare": {
-      "success": 24,
+      "success": 25,
       "total": 30,
-      "value": 0.8,
+      "value": 0.8333,
       "ci95": [
-        0.627,
-        0.905
+        0.664,
+        0.927
       ]
     },
     "rrn/fake/barcode": {
-      "success": 0,
-      "total": 50,
-      "value": 0.0,
-      "ci95": [
-        0.0,
-        0.071
-      ]
-    },
-    "rrn/fake/order": {
       "success": 2,
       "total": 50,
       "value": 0.04,
       "ci95": [
         0.011,
         0.135
+      ]
+    },
+    "rrn/fake/order": {
+      "success": 3,
+      "total": 50,
+      "value": 0.06,
+      "ci95": [
+        0.021,
+        0.162
       ]
     },
     "rrn/fake/invoice": {
@@ -448,12 +457,12 @@
       ]
     },
     "card/fake/order": {
-      "success": 1,
+      "success": 3,
       "total": 100,
-      "value": 0.01,
+      "value": 0.03,
       "ci95": [
-        0.002,
-        0.054
+        0.01,
+        0.085
       ]
     },
     "card/fake/invoice": {
@@ -511,12 +520,12 @@
       ]
     },
     "account/gold/before": {
-      "success": 240,
+      "success": 248,
       "total": 270,
-      "value": 0.8889,
+      "value": 0.9185,
       "ci95": [
-        0.846,
-        0.921
+        0.88,
+        0.946
       ]
     },
     "account/gold/after": {
@@ -593,29 +602,38 @@
     },
     "private_ip/fake/public": {
       "success": 0,
-      "total": 100,
+      "total": 75,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.037
+        0.049
       ]
     },
     "private_ip/fake/out_of_range": {
       "success": 0,
-      "total": 100,
+      "total": 75,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.037
+        0.049
       ]
     },
     "private_ip/fake/version": {
       "success": 0,
-      "total": 100,
+      "total": 75,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.037
+        0.049
+      ]
+    },
+    "private_ip/fake/four_part_version": {
+      "success": 1,
+      "total": 75,
+      "value": 0.0133,
+      "ci95": [
+        0.002,
+        0.072
       ]
     }
   }
