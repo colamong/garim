@@ -30,3 +30,7 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # 한국어 주석과 전각·하이픈 글자를 일부러 쓴다.
 ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Policy 는 불변이라 기본 인자로 안전하다.
+extend-immutable-calls = ["garim.model.Policy", "garim.Policy"]

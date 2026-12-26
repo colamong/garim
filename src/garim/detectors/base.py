@@ -1,0 +1,132 @@
+"""스캐너와 검출기 사이의 약속, 숫자 항목이 함께 쓰는 모양 판정."""
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from enum import Enum
+from typing import NamedTuple, Protocol
+
+from garim.chars import is_ascii_alnum
+from garim.model import Kind, Policy
+
+LEFT_CONTEXT = 32
+WINDOW = 64
+
+
+class Window(NamedTuple):
+    """검출기가 볼 수 있는 전부. 글자 바꾸기가 끝난 상태다."""
+
+    left: str
+    text: str
+    at_end: bool
+    prev_kind: Kind | None
+    prev_gap: int | None
+
+
+class Undecided(Enum):
+    NO = "no"
+    WAIT = "wait"
+
+
+NO = Undecided.NO
+WAIT = Undecided.WAIT
+
+
+@dataclass(frozen=True, slots=True)
+class Hit:
+    """길이까지 확정된 값."""
+
+    length: int
+    score: int
+    rule: str
+
+
+@dataclass(frozen=True, slots=True)
+class Open:
+    """접두 확정. 앞 `length`자에 이어지는 `tail` 글자는 모두 값으로 보고 버린다.
+
+    `tail`에 `.`이 있으면 다음 글자가 `.`이 아닌 `tail` 글자일 때만 값에 넣는다.
+    """
+
+    length: int
+    score: int
+    rule: str
+    tail: frozenset[str]
+
+
+Answer = Undecided | Hit | Open
+
+
+class Detector(Protocol):
+    """창 하나를 보고 창의 첫 글자에서 시작하는 값이 있는지 답한다.
+
+    `at_end`이거나 `text`가 64자면 `WAIT`를 돌려주지 않는다. 확정한 답은 뒤에
+    무엇이 이어져도 같아야 한다.
+    """
+
+    @property
+    def kind(self) -> Kind: ...
+
+    @property
+    def first(self) -> frozenset[str]: ...
+
+    def match(self, w: Window, policy: Policy) -> Answer: ...
+
+
+# 글자 하나짜리 정규식, 또는 갈래(각각 다시 모양) 목록의 나열
+Shape = Sequence["str | Sequence[Shape]"]
+
+DIGITS = frozenset("0123456789")
+_NOT_JOINED_ON_RIGHT = r"(?![0-9A-Za-z])(?![-.][0-9])"
+DIGIT_JOINERS = frozenset("-.")
+
+
+def digits(count: int) -> list[str]:
+    return ["[0-9]"] * count
+
+
+class NumberMatcher:
+    """더 긴 번호의 일부가 아닌 번호를 찾는다. 이름표마다 모양이 하나다."""
+
+    def __init__(self, shapes: Mapping[str, Shape]) -> None:
+        full = "|".join(f"(?P<{name}>{_full(shape)})" for name, shape in shapes.items())
+        self._full = re.compile(f"(?:{full}){_NOT_JOINED_ON_RIGHT}")
+        self._prefix = re.compile("|".join(_prefix(shape) for shape in shapes.values()))
+
+    def match(self, w: Window) -> re.Match[str] | Undecided:
+        if _joined_on_left(w.left):
+            return NO
+        found = self._full.match(w.text)
+        if found is not None:
+            return found if w.at_end or _right_edge_is_known(w.text, found.end()) else WAIT
+        if not w.at_end and self._prefix.fullmatch(w.text):
+            return WAIT
+        return NO
+
+
+def _joined_on_left(left: str) -> bool:
+    if is_ascii_alnum(left[-1:]):
+        return True
+    return left[-1:] in DIGIT_JOINERS and left[-2:-1] in DIGITS
+
+
+def _right_edge_is_known(text: str, end: int) -> bool:
+    rest = text[end : end + 2]
+    return len(rest) == 2 or (len(rest) == 1 and rest not in DIGIT_JOINERS)
+
+
+def _full(shape: Shape) -> str:
+    return "".join(
+        item if isinstance(item, str) else f"(?:{'|'.join(map(_full, item))})" for item in shape
+    )
+
+
+def _prefix(shape: Shape) -> str:
+    """`shape`에 맞는 문자열의 앞부분이면 `fullmatch`하는 정규식."""
+    if not shape:
+        return ""
+    item, rest = shape[0], _prefix(shape[1:])
+    if isinstance(item, str):
+        return f"(?:{item}{rest})?"
+    branches = [*map(_prefix, item), _full([item]) + rest]
+    return f"(?:{'|'.join(branches)})"
