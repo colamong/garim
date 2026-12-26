@@ -7,7 +7,7 @@ from garim.chars import normalize
 from garim.detectors import DETECTORS
 from garim.detectors.base import LEFT_CONTEXT, NO, WAIT, WINDOW, Hit, Open, Undecided, Window
 from garim.model import Finding, Kind, Masked, Policy, StreamClosed
-from garim.render import label
+from garim.render import render
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,10 +96,12 @@ class StreamMasker:
             if isinstance(answer, Undecided):
                 pos += 1
                 continue
-            output += raw[released - shift : pos - shift], label(kind)
+            pos_end = pos + answer.length
+            action = self._policy.actions[kind]
+            output.append(raw[released - shift : pos - shift])
+            output.append(render(kind, action, answer.rule, text[pos:pos_end]))
             if isinstance(answer, Open):
                 self._open = _OpenValue(kind, base + pos, answer)
-            pos_end = pos + answer.length
             if isinstance(answer, Hit):
                 findings.append(
                     Finding(kind, base + pos, base + pos_end, answer.score, answer.rule)

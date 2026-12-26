@@ -14,6 +14,7 @@ CHECKSUM_BONUS = 20
 OLD_BIRTH_PENALTY = 10
 
 _BIRTH_LENGTH = 6
+_SERIAL_LENGTH = 7
 _CHECKSUM_WEIGHTS = (2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5)
 # 외국인등록번호는 체크 숫자에 2를 더한다. 공식 문서는 찾지 못했고 공개 구현 세 곳이 같다.
 # saybox.co.kr/534, happyjung.com/lecture/756, rabbit1.infopot.kr(외국인 등록번호 체크 로직)
@@ -42,7 +43,7 @@ class RrnDetector:
         if isinstance(found, Undecided):
             return found
         value = found.group()
-        number = value[:_BIRTH_LENGTH] + value[-7:]
+        number = value[:_BIRTH_LENGTH] + value[-_SERIAL_LENGTH:]
         birth = _birth_date(number)
         if birth is None:
             return NO
@@ -59,14 +60,15 @@ class RrnDetector:
         return Hit(len(value), min(score, MAX_SCORE), "rrn")
 
 
-def birth_century(gender_digit: str) -> int:
-    return 1900 if gender_digit in "1256" else 2000
+def birth_year(value: str) -> int:
+    """성별 자리 1·2·5·6은 1900년대, 3·4·7·8은 2000년대다."""
+    century = 1900 if value[-_SERIAL_LENGTH] in "1256" else 2000
+    return century + int(value[:2])
 
 
 def _birth_date(number: str) -> date | None:
-    year = birth_century(number[_BIRTH_LENGTH]) + int(number[:2])
     try:
-        return date(year, int(number[2:4]), int(number[4:6]))
+        return date(birth_year(number), int(number[2:4]), int(number[4:6]))
     except ValueError:  # 2월 30일처럼 달력에 없는 날
         return None
 
