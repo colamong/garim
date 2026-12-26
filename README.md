@@ -150,6 +150,10 @@ uv run python -m bench all
 
 데이터 생성부터 위의 표까지 다시 만듭니다. 데이터는 저장소에 없고, 생성기와 시드, 해시만 있습니다. 지연은 기기에 따라 다릅니다.
 
+## 사용 알림과 기여
+
+garim을 쓰고 계시면 [이슈](https://github.com/colamong/garim/issues)로 알려 주세요. 동의하신 곳만 이 문서에 소개합니다. 코드를 보내기 전에 [CONTRIBUTING.md](https://github.com/colamong/garim/blob/main/CONTRIBUTING.md)를 읽어 주세요.
+
 ## 라이선스
 
 Apache-2.0. 설계와 근거는 [docs/design.md](https://github.com/colamong/garim/blob/main/docs/design.md)에 있습니다.
