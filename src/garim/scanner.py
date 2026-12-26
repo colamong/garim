@@ -50,11 +50,15 @@ class StreamMasker:
         """붙잡은 글자를 텍스트 끝으로 보고 판정해 내보낸다."""
         self._require_usable()
         result = self._advance("", final=True)
-        self._closed = True
+        self._close()
         return result
 
     def abort(self) -> None:
         """붙잡은 글자를 버리고 닫는다. 여러 번 불러도 된다."""
+        self._close()
+
+    def _close(self) -> None:
+        """닫은 객체에 원문이 남지 않게 비운다."""
         self._closed = True
         self._left = self._held = ""
         self._open = None

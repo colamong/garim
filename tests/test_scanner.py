@@ -314,3 +314,14 @@ def test_left_context_after_open_value_is_the_original_text(use_detectors):
         run(chunks)
         assert probe.windows[-1].left == "c" * 32
         assert probe.windows[-1].prev_gap == 0
+
+
+@pytest.mark.parametrize("value", ["주민번호 900101-3000000", "user@example.com"])
+def test_finished_stream_keeps_no_original_text(value):
+    masker = StreamMasker()
+    masker.feed(value)
+    masker.finish()
+
+    state = repr(vars(masker))
+    assert "900101" not in state
+    assert "user" not in state
