@@ -114,6 +114,13 @@ def test_unconfirmed_address_filling_the_window(filler):
         assert result.text == f"{LABEL}. 끝"
 
 
+def test_full_stop_at_the_edge_of_the_window_is_kept():
+    address = "user@" + "b" * (WINDOW - len("user@") - 1)
+
+    for result in (mask(f"{address}. 끝"), stream(f"{address}. 끝")):
+        assert result.text == f"{LABEL}. 끝"
+
+
 def test_label_is_released_when_the_domain_is_recognised():
     masker = StreamMasker()
 
