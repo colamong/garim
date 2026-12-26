@@ -4,6 +4,7 @@ from garim.detectors.account import AccountDetector
 from garim.detectors.base import Detector
 from garim.detectors.card import CardDetector
 from garim.detectors.phone import PhoneDetector
+from garim.detectors.private_ip import PrivateIpDetector
 from garim.detectors.rrn import RrnDetector
 
 DETECTORS: tuple[Detector, ...] = (
@@ -11,4 +12,5 @@ DETECTORS: tuple[Detector, ...] = (
     CardDetector(),
     PhoneDetector(),
     AccountDetector(),
+    PrivateIpDetector(),
 )

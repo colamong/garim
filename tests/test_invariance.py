@@ -22,7 +22,7 @@ POLICIES = [
     Policy(),
     Policy(thresholds=dict.fromkeys(Kind, 0)),
     Policy(rrn_reform_date=date(2095, 10, 5), thresholds={Kind.RRN: 60, Kind.PHONE: 61}),
-    Policy(actions={Kind.RRN: Action.GENERALIZE, Kind.PHONE: Action.GENERALIZE}),
+    Policy(actions=dict.fromkeys([Kind.RRN, Kind.PHONE, Kind.PRIVATE_IP], Action.GENERALIZE)),
 ]
 
 EXAMPLES = [
@@ -31,6 +31,9 @@ EXAMPLES = [
     "(031) 000-0000/+82 10 0000 0000",
     "02)000-0000 900101-3000001-2",
     "０１０－００００－００００😀1900101-3000001",
+    "카드 4111-1111-1111-1111, 4111 1111 1111 1111 0",
+    "계좌 110-000-000001, 110-000-000002, 거래번호 110000000003",
+    "http://192.168.0.1:8080/ 10.0.0.256 172.31.0.1.",
     "",
 ]
 

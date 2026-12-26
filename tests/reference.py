@@ -4,6 +4,7 @@
 """
 
 import calendar
+import ipaddress
 import re
 import unicodedata
 
@@ -58,13 +59,25 @@ ACCOUNT_WORDS = re.compile(
     "계좌|통장|입금|송금|이체|신한|농협|카카오뱅크|토스뱅크|케이뱅크|새마을|신협|우체국|수협"
     "|(?:국민|우리|하나|기업|부산|대구|광주|전북|경남|제주)은행|SC제일|씨티"
 )
+IPV4 = re.compile(rf"{BEFORE}(?:\d{{1,3}}\.){{3}}\d{{1,3}}{AFTER}", re.ASCII)
 OTHER_NUMBER = re.compile("(?:고객|거래|승인|주문|송장)번호")
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
 
 
+PRIVATE_NETWORKS = [
+    ipaddress.ip_network(block) for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+]
+
+
 def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
     plain = "".join(map(_plain, text))
-    candidates = [*_rrns(plain, policy), *_cards(plain), *_phones(plain), *_accounts(plain)]
+    candidates = [
+        *_rrns(plain, policy),
+        *_cards(plain),
+        *_phones(plain),
+        *_accounts(plain),
+        *_ips(plain),
+    ]
     order = list(Kind)
     candidates.sort(key=lambda f: (f.start, order.index(f.kind), f.end))
 
@@ -148,3 +161,13 @@ def _looks_like_account(text: str, finding: Finding, chosen: list[Finding]) -> b
     if ACCOUNT_WORDS.search(text[max(0, start - 32) : start]):
         return True
     return bool(chosen) and chosen[-1].kind is Kind.ACCOUNT and start - chosen[-1].end <= 32
+
+
+def _ips(text: str):
+    for m in _matches(IPV4, text):
+        try:
+            address = ipaddress.ip_address(m.group())
+        except ValueError:
+            continue
+        if any(address in network for network in PRIVATE_NETWORKS):
+            yield Finding(Kind.PRIVATE_IP, m.start(), m.end(), 80, "private_ip")

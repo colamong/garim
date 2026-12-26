@@ -81,6 +81,12 @@ def _account_list(rng: Random) -> str:
     return "계좌 " + f",{gap}".join(_account(rng) for _ in range(rng.randint(2, 4)))
 
 
+def _ip(rng: Random) -> str:
+    network = rng.choice(["10.0", "10.255", "172.16", "172.31", "172.32", "192.168", "8.8", "10"])
+    host = ".".join(str(rng.choice([0, 1, 9, 25, 99, 100, 255, 256, 300])) for _ in range(2))
+    return network + rng.choice([".", ".", ".", ".", "-", ".."]) + host
+
+
 def _number(rng: Random) -> str:
     return _digits(rng, rng.choice([1, 2, 6, 7, 10, 11, 13, 14, 80]))
 
@@ -93,7 +99,7 @@ def random_text(rng: Random) -> str:
     parts = []
     for _ in range(rng.randint(1, 8)):
         make = rng.choice(
-            [_rrn, _rrn, _phone, _phone, _card, _account, _account_list, _number, None, None]
+            [_rrn, _rrn, _phone, _phone, _card, _account, _account_list, _ip, _number, None, None]
         )
         part = rng.choice(WORDS) if make is None else make(rng)
         if rng.random() < 0.05:
