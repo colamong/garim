@@ -94,7 +94,7 @@ NOT_CARD_AFTER = re.compile(LINK + OTHER_CARDS)
 PASSPORT = re.compile(
     rf"{BEFORE}(?:[A-Z]\d{{8}}|[A-Z]\d{{3}}[A-Z]\d{{4}}|[A-Z]{{2}}\d{{7}}){AFTER}", re.ASCII
 )
-PASSPORT_AFTER = re.compile(rf"{LINK}(?:여권|[Pp]assport)")
+PASSPORT_AFTER = re.compile(rf"{LINK}(?:여권|(?i:passport))")
 LICENSE = re.compile(rf"{BEFORE}(?:1[1-9]|2[0-8])[- ]?\d\d[- ]?\d{{6}}[- ]?\d\d{AFTER}", re.ASCII)
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
 

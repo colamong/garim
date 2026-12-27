@@ -9,7 +9,7 @@ import re
 import string
 
 from garim.detectors.base import WAIT, Answer, Hit, NumberMatcher, Undecided, Window, digits
-from garim.detectors.context import FollowingWords, any_word, last_position
+from garim.detectors.context import FollowingWords, last_position
 from garim.model import Kind, Policy
 
 CONTEXT_WORDS = ("여권", "passport")
@@ -29,7 +29,8 @@ _MATCHER = NumberMatcher(
 )
 # 복수, 단수, 거주, 관용, 외교관 여권
 _CURRENT_KOREAN = re.compile("[MSRGD][0-9]{3}[A-Z][0-9]{4}")
-_NAME_AFTER = FollowingWords(any_word("여권", "passport", "Passport"))
+_ENGLISH_NAME = [f"[{letter}{letter.upper()}]" for letter in "passport"]
+_NAME_AFTER = FollowingWords([[[*"여권"], _ENGLISH_NAME]])
 
 
 class PassportDetector:

@@ -13,6 +13,8 @@ LABEL = "[여권번호]"
         ("여권 번호 PM0000001", f"여권 번호 {LABEL}"),
         ("Passport no. TK0000001", f"Passport no. {LABEL}"),
         ("M00000001 (여권번호)", f"{LABEL} (여권번호)"),
+        ("M00000001 PASSPORT", f"{LABEL} PASSPORT"),
+        ("M00000001 (PassPort no.)", f"{LABEL} (PassPort no.)"),
         ("M00000001은 여권번호", f"{LABEL}은 여권번호"),
     ],
 )
