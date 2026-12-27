@@ -1,4 +1,5 @@
 {
+  "garim": "0.1.0",
   "cpu": "Apple M5 Pro",
   "python": "CPython 3.12.16",
   "platform": "Darwin arm64",

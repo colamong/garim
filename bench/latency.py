@@ -7,6 +7,7 @@ import platform
 import subprocess
 import time
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 from random import Random
 
@@ -86,6 +87,7 @@ def build_inputs(count: int = DISTINCT_INPUTS) -> dict[str, list[str]]:
 
 def run(path: Path = RESULT_PATH) -> dict[str, object]:
     result = {
+        "garim": version("garim"),
         "cpu": _cpu_name(),
         "python": f"{platform.python_implementation()} {platform.python_version()}",
         "platform": f"{platform.system()} {platform.machine()}",

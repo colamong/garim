@@ -25,7 +25,7 @@ RESULTS = Path(__file__).parent / "results"
 SETTINGS_PATH = RESULTS / "rivals-settings.json"
 
 KINDS = ("rrn", "phone", "email", "card", "account")
-EXTRA_KINDS = ("passport", "driver_license")  # 값만 적고 설정 고르기와 승패에는 넣지 않는다
+EXTRA_KINDS = ("passport", "driver_license")  # 상대의 설정을 고를 때는 넣지 않는다
 CHUNK_SIZE = 4
 RESAMPLES = 1000
 SEED = 20261228

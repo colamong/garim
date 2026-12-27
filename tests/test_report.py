@@ -1,6 +1,8 @@
+import json
+
 import pytest
 
-from bench.report import END, START, build_tables, replace_section
+from bench.report import COMPARISON, END, RESULTS, START, build_tables, replace_section
 
 
 def test_only_the_marked_section_changes():
@@ -28,8 +30,23 @@ def test_tables_show_every_kind():
         assert name in tables
 
 
+def test_comparison_marks_lost_and_tied_cells():
+    compared = json.loads((RESULTS / f"{COMPARISON}.json").read_text())
+    tables = build_tables()
+
+    outcomes = [
+        kind["garim"]
+        for split in compared.values()
+        for tool in split["tools"].values()
+        for kind in tool["kinds"].values()
+        if "garim" in kind
+    ]
+    assert tables.count(") `=`") == outcomes.count("비김")
+    assert tables.count(")** |") == outcomes.count("짐")
+
+
 def test_account_row_shows_the_recall_it_is_judged_on():
-    (row,) = [line for line in build_tables().splitlines() if line.startswith("| 계좌번호 ")]
+    row = next(line for line in build_tables().splitlines() if line.startswith("| 계좌번호 "))
 
     assert "단어가 앞에 온 경우" in row
     assert "전체" in row

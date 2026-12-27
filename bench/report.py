@@ -10,6 +10,7 @@ END = "<!-- bench:end -->"
 
 _ROOT = Path(__file__).parent.parent
 RESULTS = _ROOT / "bench" / "results"
+COMPARISON = "rivals-v0.2.0"
 README_PATH = _ROOT / "README.md"
 
 KIND_NAMES = {
@@ -18,6 +19,8 @@ KIND_NAMES = {
     Kind.RRN: "주민·외국인등록번호",
     Kind.CARD: "카드번호",
     Kind.PHONE: "전화번호",
+    Kind.DRIVER_LICENSE: "운전면허번호",
+    Kind.PASSPORT: "여권번호",
     Kind.ACCOUNT: "계좌번호",
     Kind.PRIVATE_IP: "사설 IP",
 }
@@ -25,6 +28,10 @@ GROUP_NAMES = {
     "rrn/gold/separator": "주민번호, 구분자 있음",
     "rrn/gold/word": "주민번호, 구분자 없이 앞에 단어만 있음",
     "rrn/gold/bare": "주민번호, 구분자도 단어도 없음",
+    "card/gold/mistyped": "카드, 숫자가 틀렸지만 앞에 단어가 있음",
+    "passport/gold/before": "여권, 단어가 번호 앞",
+    "passport/gold/after": "여권, 단어가 번호 뒤",
+    "passport/gold/bare": "여권, 단어 없음",
     "account/gold/before": "계좌, 단어가 번호 앞",
     "account/gold/after": "계좌, 단어가 번호 뒤",
 }
@@ -38,6 +45,10 @@ ANSWER_NAMES = {
     "mixed": "영문·코드·URL이 섞인 답변",
     "stress": "시험용 데이터와 최악 입력",
 }
+
+
+SPLIT_NAMES = {"test": "K-PII-Bench 문서", "kdpii": "KDPII 대화"}
+RIVAL_NAMES = {"garim": "garim", "ko-pii": "ko-pii", "presidio": "Presidio", "pyveil": "pyveil"}
 
 
 def run() -> dict[str, object]:
@@ -64,14 +75,64 @@ def build_tables() -> str:
             _accuracy_table(accuracy),
             "묶음에 따라 재현율이 다릅니다.",
             _group_table(accuracy),
-            f"**지연** ({latency['cpu']}, {latency['python']}, 단일 스레드, "
+            f"**지연** (garim {latency['garim']}, {latency['cpu']}, {latency['python']}, "
+            "단일 스레드, "
             f"UTF-8 {latency['input_bytes']:,}바이트를 `mask`에 한 번 넣는 시간)",
             _latency_table(latency),
             f"**붙잡은 글자 수** ({hold['chunk_size']}자 조각을 넣을 때마다 잼. "
             "붙잡은 글자가 없는 순간은 뺌)",
             _hold_table(hold),
+            *_comparison(_load(COMPARISON)),
         ]
     )
+
+
+def _comparison(compared: dict) -> list[str]:
+    tools = compared["test"]["tools"]
+    versions = ", ".join(f"{RIVAL_NAMES[name]} {tool['version']}" for name, tool in tools.items())
+    parts = [
+        f"**다른 도구와 비교** ({versions})",
+        "칸의 숫자는 F1이고 괄호는 재현율/정밀도입니다. 굵은 글씨는 garim이 진 칸, "
+        "`=`는 차이가 확실하지 않은 칸, 표시가 없으면 garim이 이긴 칸입니다.",
+    ]
+    for split, name in SPLIT_NAMES.items():
+        result = compared[split]
+        parts += [f"{name} {result['documents']:,}건", _comparison_table(result)]
+    return [*parts, "4자씩 넣은 스트리밍 (위의 두 묶음 순서)", _streaming_table(compared)]
+
+
+def _comparison_table(result: dict) -> str:
+    rows = []
+    for kind, name in KIND_NAMES.items():
+        if kind.value in result["gold"]:
+            cells = [_versus(result["tools"][tool], kind) for tool in RIVAL_NAMES]
+            rows.append([name, f"{result['gold'][kind.value]:,}", *cells])
+    return _table(["항목", "정답", *RIVAL_NAMES.values()], rows)
+
+
+def _versus(tool: dict, kind: Kind) -> str:
+    result = tool["kinds"].get(kind.value)
+    if result is None:
+        return "없음"
+    text = f"{result['f1']:.3f} ({result['recall']:.3f}/{result['precision']:.3f})"
+    return {"짐": f"**{text}**", "비김": f"{text} `=`"}.get(result.get("garim"), text)
+
+
+def _streaming_table(compared: dict) -> str:
+    rows = []
+    for name, label in RIVAL_NAMES.items():
+        for key, way in (
+            ("stream", "후보만 붙잡음"),
+            ("stream_whole", "끝까지 모아 처리"),
+            ("stream_pieces", "조각마다 처리"),
+        ):
+            measured = [compared[split]["tools"][name].get(key) for split in SPLIT_NAMES]
+            if None not in measured:
+                leaks = " / ".join(f"{100 * one['leak_rate']:.1f}%" for one in measured)
+                first = " / ".join(f"{one['first_output_median']:g}자" for one in measured)
+                rows.append([label, way, leaks, first])
+    header = ["도구", "방식", "새어 나간 정답 글자", "첫 출력까지 받은 글자(중앙값)"]
+    return _table(header, rows)
 
 
 def _load(name: str) -> dict:
