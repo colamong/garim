@@ -49,6 +49,12 @@ ANSWER_NAMES = {
 
 SPLIT_NAMES = {"test": "K-PII-Bench 문서", "kdpii": "KDPII 대화"}
 RIVAL_NAMES = {"garim": "garim", "ko-pii": "ko-pii", "presidio": "Presidio", "pyveil": "pyveil"}
+STREAMING_WAYS = {
+    "stream": "후보만 붙잡음",
+    "stream_whole": "끝까지 모아 처리",
+    "stream_overlap": "64자 겹침",
+    "stream_pieces": "조각마다 처리",
+}
 
 
 def run() -> dict[str, object]:
@@ -98,7 +104,7 @@ def _comparison(compared: dict) -> list[str]:
     for split, name in SPLIT_NAMES.items():
         result = compared[split]
         parts += [f"{name} {result['documents']:,}건", _comparison_table(result)]
-    return [*parts, "4자씩 넣은 스트리밍 (위의 두 묶음 순서)", _streaming_table(compared)]
+    return [*parts, *_streaming_tables(compared)]
 
 
 def _comparison_table(result: dict) -> str:
@@ -118,21 +124,36 @@ def _versus(tool: dict, kind: Kind) -> str:
     return {"짐": f"**{text}**", "비김": f"{text} `=`"}.get(result.get("garim"), text)
 
 
-def _streaming_table(compared: dict) -> str:
-    rows = []
-    for name, label in RIVAL_NAMES.items():
-        for key, way in (
-            ("stream", "후보만 붙잡음"),
-            ("stream_whole", "끝까지 모아 처리"),
-            ("stream_pieces", "조각마다 처리"),
-        ):
-            measured = [compared[split]["tools"][name].get(key) for split in SPLIT_NAMES]
-            if None not in measured:
-                leaks = " / ".join(f"{100 * one['leak_rate']:.1f}%" for one in measured)
-                first = " / ".join(f"{one['first_output_median']:g}자" for one in measured)
-                rows.append([label, way, leaks, first])
-    header = ["도구", "방식", "새어 나간 정답 글자", "첫 출력까지 받은 글자(중앙값)"]
-    return _table(header, rows)
+def _streaming_tables(compared: dict) -> list[str]:
+    parts = [
+        "**조각으로 받을 때 새어 나간 글자** (4자씩 넣음. 정답 글자 중 원문 그대로 나간 비율)",
+        "공통 항목은 네 도구가 모두 지원하는 주민번호, 전화번호, 이메일, 카드번호입니다. "
+        "지원 항목은 도구마다 달라 분모도 다릅니다. "
+        "`64자 겹침`은 마지막 64자를 붙잡고 앞의 64자와 함께 다시 검사하는 방식입니다.",
+    ]
+    for split, name in SPLIT_NAMES.items():
+        parts += [name, _streaming_table(compared[split]["tools"])]
+    return parts
+
+
+def _streaming_table(tools: dict) -> str:
+    rows = [
+        [
+            label,
+            way,
+            _leak(measured["common"]),
+            _leak(measured["supported"]),
+            f"{measured['first_output_median']:g}자",
+        ]
+        for name, label in RIVAL_NAMES.items()
+        for key, way in STREAMING_WAYS.items()
+        if (measured := tools[name].get(key))
+    ]
+    return _table(["도구", "방식", "공통 항목", "지원 항목", "첫 출력까지 받은 글자"], rows)
+
+
+def _leak(leaks: dict) -> str:
+    return f"{100 * leaks['rate']:.1f}% ({leaks['leaked']:,}/{leaks['gold_characters']:,})"
 
 
 def _load(name: str) -> dict:

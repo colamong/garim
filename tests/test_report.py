@@ -2,7 +2,15 @@ import json
 
 import pytest
 
-from bench.report import COMPARISON, END, RESULTS, START, build_tables, replace_section
+from bench.report import (
+    COMPARISON,
+    END,
+    RESULTS,
+    START,
+    STREAMING_WAYS,
+    build_tables,
+    replace_section,
+)
 
 
 def test_only_the_marked_section_changes():
@@ -43,6 +51,17 @@ def test_comparison_marks_lost_and_tied_cells():
     ]
     assert tables.count(") `=`") == outcomes.count("비김")
     assert tables.count(")** |") == outcomes.count("짐")
+
+
+def test_streaming_rows_show_both_denominators():
+    compared = json.loads((RESULTS / f"{COMPARISON}.json").read_text())
+    tables = build_tables()
+
+    for split in compared.values():
+        for tool in split["tools"].values():
+            for way in STREAMING_WAYS:
+                for leaks in (tool[way]["common"], tool[way]["supported"]) if way in tool else ():
+                    assert f"({leaks['leaked']:,}/{leaks['gold_characters']:,})" in tables
 
 
 def test_account_row_shows_the_recall_it_is_judged_on():

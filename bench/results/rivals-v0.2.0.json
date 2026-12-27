@@ -94,9 +94,16 @@
           }
         },
         "stream": {
-          "leaked": 1368,
-          "gold_characters": 91388,
-          "leak_rate": 0.015,
+          "common": {
+            "leaked": 1368,
+            "gold_characters": 82777,
+            "rate": 0.0165
+          },
+          "supported": {
+            "leaked": 4819,
+            "gold_characters": 100890,
+            "rate": 0.0478
+          },
           "first_output_median": 4.0
         }
       },
@@ -218,15 +225,42 @@
           }
         },
         "stream_whole": {
-          "leaked": 12774,
-          "gold_characters": 91388,
-          "leak_rate": 0.1398,
+          "common": {
+            "leaked": 12689,
+            "gold_characters": 82777,
+            "rate": 0.1533
+          },
+          "supported": {
+            "leaked": 15829,
+            "gold_characters": 100890,
+            "rate": 0.1569
+          },
           "first_output_median": 219.0
         },
+        "stream_overlap": {
+          "common": {
+            "leaked": 12689,
+            "gold_characters": 82777,
+            "rate": 0.1533
+          },
+          "supported": {
+            "leaked": 15829,
+            "gold_characters": 100890,
+            "rate": 0.1569
+          },
+          "first_output_median": 68.0
+        },
         "stream_pieces": {
-          "leaked": 91388,
-          "gold_characters": 91388,
-          "leak_rate": 1.0,
+          "common": {
+            "leaked": 82777,
+            "gold_characters": 82777,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 100890,
+            "gold_characters": 100890,
+            "rate": 1.0
+          },
           "first_output_median": 4.0
         }
       },
@@ -332,15 +366,42 @@
           }
         },
         "stream_whole": {
-          "leaked": 30977,
-          "gold_characters": 82777,
-          "leak_rate": 0.3742,
+          "common": {
+            "leaked": 30977,
+            "gold_characters": 82777,
+            "rate": 0.3742
+          },
+          "supported": {
+            "leaked": 34032,
+            "gold_characters": 92279,
+            "rate": 0.3688
+          },
           "first_output_median": 219.0
         },
+        "stream_overlap": {
+          "common": {
+            "leaked": 30977,
+            "gold_characters": 82777,
+            "rate": 0.3742
+          },
+          "supported": {
+            "leaked": 34032,
+            "gold_characters": 92279,
+            "rate": 0.3688
+          },
+          "first_output_median": 68.0
+        },
         "stream_pieces": {
-          "leaked": 82777,
-          "gold_characters": 82777,
-          "leak_rate": 1.0,
+          "common": {
+            "leaked": 82777,
+            "gold_characters": 82777,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 92279,
+            "gold_characters": 92279,
+            "rate": 1.0
+          },
           "first_output_median": 4.0
         }
       },
@@ -430,15 +491,42 @@
           }
         },
         "stream_whole": {
-          "leaked": 31097,
-          "gold_characters": 91388,
-          "leak_rate": 0.3403,
+          "common": {
+            "leaked": 29742,
+            "gold_characters": 82777,
+            "rate": 0.3593
+          },
+          "supported": {
+            "leaked": 31097,
+            "gold_characters": 91388,
+            "rate": 0.3403
+          },
           "first_output_median": 219.0
         },
+        "stream_overlap": {
+          "common": {
+            "leaked": 29742,
+            "gold_characters": 82777,
+            "rate": 0.3593
+          },
+          "supported": {
+            "leaked": 31097,
+            "gold_characters": 91388,
+            "rate": 0.3403
+          },
+          "first_output_median": 68.0
+        },
         "stream_pieces": {
-          "leaked": 91388,
-          "gold_characters": 91388,
-          "leak_rate": 1.0,
+          "common": {
+            "leaked": 82777,
+            "gold_characters": 82777,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 91388,
+            "gold_characters": 91388,
+            "rate": 1.0
+          },
           "first_output_median": 4.0
         }
       }
@@ -539,9 +627,16 @@
           }
         },
         "stream": {
-          "leaked": 1516,
-          "gold_characters": 6227,
-          "leak_rate": 0.2435,
+          "common": {
+            "leaked": 975,
+            "gold_characters": 5040,
+            "rate": 0.1935
+          },
+          "supported": {
+            "leaked": 1833,
+            "gold_characters": 6646,
+            "rate": 0.2758
+          },
           "first_output_median": 4
         }
       },
@@ -663,15 +758,42 @@
           }
         },
         "stream_whole": {
-          "leaked": 1344,
-          "gold_characters": 6227,
-          "leak_rate": 0.2158,
+          "common": {
+            "leaked": 1085,
+            "gold_characters": 5040,
+            "rate": 0.2153
+          },
+          "supported": {
+            "leaked": 1553,
+            "gold_characters": 6646,
+            "rate": 0.2337
+          },
+          "first_output_median": 24
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 1085,
+            "gold_characters": 5040,
+            "rate": 0.2153
+          },
+          "supported": {
+            "leaked": 1553,
+            "gold_characters": 6646,
+            "rate": 0.2337
+          },
           "first_output_median": 24
         },
         "stream_pieces": {
-          "leaked": 6227,
-          "gold_characters": 6227,
-          "leak_rate": 1.0,
+          "common": {
+            "leaked": 5040,
+            "gold_characters": 5040,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 6646,
+            "gold_characters": 6646,
+            "rate": 1.0
+          },
           "first_output_median": 4
         }
       },
@@ -777,15 +899,42 @@
           }
         },
         "stream_whole": {
-          "leaked": 2594,
-          "gold_characters": 5040,
-          "leak_rate": 0.5147,
+          "common": {
+            "leaked": 2594,
+            "gold_characters": 5040,
+            "rate": 0.5147
+          },
+          "supported": {
+            "leaked": 2803,
+            "gold_characters": 5459,
+            "rate": 0.5135
+          },
+          "first_output_median": 24
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 2594,
+            "gold_characters": 5040,
+            "rate": 0.5147
+          },
+          "supported": {
+            "leaked": 2803,
+            "gold_characters": 5459,
+            "rate": 0.5135
+          },
           "first_output_median": 24
         },
         "stream_pieces": {
-          "leaked": 5040,
-          "gold_characters": 5040,
-          "leak_rate": 1.0,
+          "common": {
+            "leaked": 5040,
+            "gold_characters": 5040,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 5459,
+            "gold_characters": 5459,
+            "rate": 1.0
+          },
           "first_output_median": 4
         }
       },
@@ -875,15 +1024,42 @@
           }
         },
         "stream_whole": {
-          "leaked": 3290,
-          "gold_characters": 6227,
-          "leak_rate": 0.5283,
+          "common": {
+            "leaked": 2490,
+            "gold_characters": 5040,
+            "rate": 0.494
+          },
+          "supported": {
+            "leaked": 3290,
+            "gold_characters": 6227,
+            "rate": 0.5283
+          },
+          "first_output_median": 24
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 2490,
+            "gold_characters": 5040,
+            "rate": 0.494
+          },
+          "supported": {
+            "leaked": 3290,
+            "gold_characters": 6227,
+            "rate": 0.5283
+          },
           "first_output_median": 24
         },
         "stream_pieces": {
-          "leaked": 6227,
-          "gold_characters": 6227,
-          "leak_rate": 1.0,
+          "common": {
+            "leaked": 5040,
+            "gold_characters": 5040,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 6227,
+            "gold_characters": 6227,
+            "rate": 1.0
+          },
           "first_output_median": 4
         }
       }

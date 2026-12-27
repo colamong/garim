@@ -10,6 +10,7 @@
 import argparse
 import functools
 import json
+import re
 import statistics
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -19,14 +20,16 @@ from pathlib import Path
 from random import Random
 
 from bench.corpora import Document, Span, load
-from garim import Kind, StreamMasker, mask, scan
+from garim import Finding, Kind, StreamMasker, scan
 
 RESULTS = Path(__file__).parent / "results"
 SETTINGS_PATH = RESULTS / "rivals-settings.json"
 
 KINDS = ("rrn", "phone", "email", "card", "account")
 EXTRA_KINDS = ("passport", "driver_license")  # 상대의 설정을 고를 때는 넣지 않는다
+COMMON_KINDS = ("rrn", "phone", "email", "card")  # 네 도구가 모두 지원한다
 CHUNK_SIZE = 4
+OVERLAP = 64  # garim이 붙잡는 글자 수의 상한과 같다
 RESAMPLES = 1000
 SEED = 20261228
 
@@ -119,7 +122,7 @@ def verdict(interval: tuple[float, float]) -> str:
     return "이김" if low > 0 else "짐" if high < 0 else "비김"
 
 
-def _positions(spans: Iterable[Span]) -> set[int]:
+def _positions(spans: Iterable[Span | Finding]) -> set[int]:
     return {position for span in spans for position in range(span.start, span.end)}
 
 
@@ -128,64 +131,119 @@ def _positions(spans: Iterable[Span]) -> set[int]:
 
 @dataclass(frozen=True, slots=True)
 class Streamed:
-    leaked: int
-    gold_characters: int
-    first_output: list[int]
-
-    def summary(self) -> dict[str, float]:
-        return {
-            "leaked": self.leaked,
-            "gold_characters": self.gold_characters,
-            "leak_rate": round(self.leaked / self.gold_characters, 4),
-            "first_output_median": statistics.median(self.first_output),
-        }
+    masked: list[set[int]]  # 문서마다 가려진 채 나간 글자의 위치
+    first_output: list[int]  # 문서마다 첫 출력이 나올 때까지 받은 글자 수
 
 
-def stream_whole(documents: Sequence[Document], predictions, kinds) -> Streamed:
+def stream_whole(documents: Sequence[Document], predictions: Iterable[Sequence[Span]]) -> Streamed:
     """끝까지 모은 뒤 한 번에 처리한다."""
-    return _streamed(documents, predictions, kinds, [len(d.text) for d in documents])
+    return Streamed([_positions(found) for found in predictions], [len(d.text) for d in documents])
 
 
-def stream_pieces(documents: Sequence[Document], find: Find, kinds) -> Streamed:
+def stream_pieces(documents: Sequence[Document], find: Find) -> Streamed:
     """조각마다 따로 처리한다."""
     cached = functools.cache(lambda piece: tuple(find(piece)))
-    predictions = [
-        [
-            Span(span.kind, start + span.start, start + span.end)
+    masked = [
+        {
+            start + position
             for start in range(0, len(document.text), CHUNK_SIZE)
-            for span in cached(document.text[start : start + CHUNK_SIZE])
-        ]
+            for position in _positions(cached(document.text[start : start + CHUNK_SIZE]))
+        }
         for document in documents
     ]
-    first = [min(CHUNK_SIZE, len(document.text)) for document in documents]
-    return _streamed(documents, predictions, kinds, first)
+    return Streamed(masked, [min(CHUNK_SIZE, len(document.text)) for document in documents])
 
 
-def stream_garim(documents: Sequence[Document], predictions, kinds) -> Streamed:
-    """실제로 조각을 넣는다. 나간 글이 한 번에 가린 글과 같은지도 확인한다."""
-    first = []
+def stream_overlap(documents: Sequence[Document], find: Find) -> Streamed:
+    """마지막 64자를 붙잡고, 조각이 올 때마다 이미 내보낸 64자와 함께 다시 검사한다.
+
+    검출한 값이 내보낼 자리에 걸치면 값의 시작까지 더 붙잡는다.
+    """
+    streamed = Streamed([], [])
     for document in documents:
-        masker = StreamMasker()
-        output, received = "", None
-        for start in range(0, len(document.text), CHUNK_SIZE):
-            piece = document.text[start : start + CHUNK_SIZE]
-            output += masker.feed(piece).text
-            if output and received is None:
-                received = start + len(piece)
-        output += masker.finish().text
-        if output != mask(document.text).text:
-            raise AssertionError("조각으로 넣은 결과가 한 번에 가린 결과와 다릅니다")
-        first.append(len(document.text) if received is None else received)
-    return _streamed(documents, predictions, kinds, first)
+        text = document.text
+        masked: set[int] = set()
+        released, first = 0, len(text)
+        for received in _received(text):
+            limit = received if received == len(text) else received - OVERLAP
+            if limit <= released:
+                continue
+            start = max(0, released - OVERLAP)
+            found = [(start + span.start, start + span.end) for span in find(text[start:received])]
+            for span_start, span_end in sorted(found, reverse=True):
+                if span_start < limit < span_end:
+                    limit = max(released, span_start)
+            masked |= {
+                position
+                for span_start, span_end in found
+                for position in range(max(span_start, released), min(span_end, limit))
+            }
+            if limit > released == 0:
+                first = received
+            released = limit
+        streamed.masked.append(masked)
+        streamed.first_output.append(first)
+    return streamed
 
 
-def _streamed(documents, predictions, kinds, first_output: list[int]) -> Streamed:
+def stream_garim(documents: Sequence[Document]) -> Streamed:
+    """실제로 조각을 넣는다. 돌려준 검출 결과가 나간 글과 맞는지도 확인한다."""
+    streamed = Streamed([], [])
+    for document in documents:
+        text, masker = document.text, StreamMasker()
+        output, findings, first = "", [], len(text)
+        for start in range(0, len(text), CHUNK_SIZE):
+            result = masker.feed(text[start : start + CHUNK_SIZE])
+            if result.text and not output:
+                first = min(start + CHUNK_SIZE, len(text))
+            output += result.text
+            findings += result.findings
+        result = masker.finish()
+        output += result.text
+        findings += result.findings
+        if not _is_output_of(output, text, findings):
+            raise AssertionError("나간 글과 검출 결과가 맞지 않습니다")
+        streamed.masked.append(_positions(findings))
+        streamed.first_output.append(first)
+    return streamed
+
+
+def summarize_stream(
+    documents: Sequence[Document], streamed: Streamed, supported: Iterable[str]
+) -> dict[str, object]:
+    """모든 도구가 지원하는 항목과 이 도구가 지원하는 항목을 따로 센다."""
+    return {
+        "common": _leaks(documents, streamed.masked, COMMON_KINDS),
+        "supported": _leaks(documents, streamed.masked, supported),
+        "first_output_median": statistics.median(streamed.first_output),
+    }
+
+
+def _leaks(
+    documents: Sequence[Document], masked: Sequence[set[int]], kinds: Iterable[str]
+) -> dict[str, float]:
+    wanted = frozenset(kinds)
     leaked = characters = 0
-    for document, found in zip(documents, predictions, strict=True):
-        gold = _positions(span for span in document.gold if span.kind in kinds)
+    for document, positions in zip(documents, masked, strict=True):
+        gold = _positions(span for span in document.gold if span.kind in wanted)
         characters += len(gold)
-        leaked += len(gold - _positions(found))
-    return Streamed(leaked, characters, first_output)
+        leaked += len(gold - positions)
+    rate = round(leaked / characters, 4) if characters else 0.0
+    return {"leaked": leaked, "gold_characters": characters, "rate": rate}
+
+
+def _received(text: str) -> Iterable[int]:
+    """조각을 하나씩 넣을 때마다 받은 글자 수."""
+    return (min(start + CHUNK_SIZE, len(text)) for start in range(0, len(text), CHUNK_SIZE))
+
+
+def _is_output_of(output: str, text: str, findings: Sequence[Finding]) -> bool:
+    """`output`이 `text`에서 검출한 구간만 표식으로 바꾼 글인지 본다."""
+    pattern, end = "", 0
+    for finding in findings:
+        pattern += re.escape(text[end : finding.start]) + r"\[[^\[\]]+\]"
+        end = finding.end
+    return re.fullmatch(pattern + re.escape(text[end:]), output) is not None
 
 
 # --- 도구 ---
@@ -347,7 +405,7 @@ def compare(split: str) -> dict[str, object]:
         "garim": {
             "version": version("garim"),
             "kinds": _kinds(ours, our_kinds),
-            "stream": stream_garim(documents, found, our_kinds & set(KINDS)).summary(),
+            "stream": summarize_stream(documents, stream_garim(documents), our_kinds),
         }
     }
     for name, tool in RIVALS.items():
@@ -360,13 +418,18 @@ def compare(split: str) -> dict[str, object]:
             interval = f1_difference(ours, theirs, kind, clusters)
             kinds[kind]["garim_minus_this_ci95"] = [round(bound, 4) for bound in interval]
             kinds[kind]["garim"] = verdict(interval)
-        streamed = tool.kinds & set(KINDS)
         tools[name] = {
             "version": version(tool.package),
             "setting": setting,
             "kinds": kinds,
-            "stream_whole": stream_whole(documents, found, streamed).summary(),
-            "stream_pieces": stream_pieces(documents, find, streamed).summary(),
+            **{
+                way: summarize_stream(documents, streamed, tool.kinds)
+                for way, streamed in (
+                    ("stream_whole", stream_whole(documents, found)),
+                    ("stream_overlap", stream_overlap(documents, find)),
+                    ("stream_pieces", stream_pieces(documents, find)),
+                )
+            },
         }
         print(split, name, flush=True)
     gold = Counter(span.kind for document in documents for span in document.gold)
