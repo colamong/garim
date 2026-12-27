@@ -3,6 +3,7 @@
 import json
 import re
 import string
+import tracemalloc
 from random import Random
 
 import pytest
@@ -235,6 +236,19 @@ def test_body_is_not_kept():
 
     assert masker.held <= 64
     assert sum(len(value) for value in vars(masker).values() if isinstance(value, str)) <= 160
+
+
+@pytest.mark.parametrize("piece", ["\\/", "aB3x\\n", "a", "user@example.com ", "\\u002b"])
+def test_one_large_chunk_needs_little_extra_memory(piece):
+    text = marker("BEGIN") + "\n" + piece * (1_000_000 // len(piece))
+    masker = StreamMasker()
+    tracemalloc.start()
+    result = masker.feed(text)
+    size, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert len(result.text) < len(text)
+    assert peak - size < 4 * size + 2_000_000
 
 
 def test_every_two_way_split():

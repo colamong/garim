@@ -21,6 +21,9 @@ from garim.detectors.base import (
 from garim.model import Finding, Kind, Masked, Policy, StreamClosed
 from garim.render import render
 
+# 큰 조각은 이만큼씩 나눠 본다. 조각의 크기만큼 메모리를 더 쓰지 않는다.
+_BLOCK = 16_384
+
 
 @dataclass(frozen=True, slots=True)
 class _OpenValue:
@@ -85,13 +88,21 @@ class StreamMasker:
 
     def _advance(self, chunk: str, *, final: bool) -> Masked:
         try:
-            plain = self._held_plain + self._normalizer.feed(chunk)
-            return self._scan(self._held + chunk, plain, final)
+            blocks = [
+                self._scan(chunk[start : start + _BLOCK], final=False)
+                for start in range(0, len(chunk), _BLOCK)
+            ]
+            if final:
+                blocks.append(self._scan("", final=True))
         except BaseException:
             self.abort()
             raise
+        findings = tuple(finding for block in blocks for finding in block.findings)
+        return Masked("".join(block.text for block in blocks), findings)
 
-    def _scan(self, raw: str, plain: str, final: bool) -> Masked:
+    def _scan(self, chunk: str, *, final: bool) -> Masked:
+        raw = self._held + chunk
+        plain = self._held_plain + self._normalizer.feed(chunk)
         shift = len(self._left)  # text 위치 - raw 위치
         text = self._left + plain
         base = self._offset - shift  # 원문 위치 - text 위치
