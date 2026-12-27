@@ -113,3 +113,29 @@ def test_value_never_appears_in_findings():
     value = fakes.secret("anthropic", Random(8))
 
     assert value not in repr(mask(value))
+
+
+def pem(name: str, body: str, line_break: str) -> str:
+    """개인 키 모양. 저장소에 완성된 모양을 두지 않으려고 나눠 만든다."""
+    kind = f"{name} PRIVATE KEY".strip()
+    return line_break.join([f"-----BEGIN {kind}-----", *[body] * 25, f"-----END {kind}-----"])
+
+
+@pytest.mark.parametrize("name", ["", "RSA", "EC", "DSA", "OPENSSH", "ENCRYPTED"])
+@pytest.mark.parametrize("line_break", ["\n", "\r\n", r"\n"])
+def test_private_key_body_is_masked(name, line_break):
+    body = "aB3+/" * 12 + "xyz="
+    text = f"키:\n{pem(name, body, line_break)}\n끝"
+
+    result = mask(text, SECRET_ONLY)
+
+    assert result == one_by_one(text)
+    assert result.text.startswith(f"키:\n{LABEL}")
+    assert result.text.endswith("PRIVATE KEY-----\n끝")
+    assert "aB3" not in result.text
+    assert [finding.rule for finding in result.findings] == ["secret.private_key"]
+
+
+def test_public_key_and_rules_are_not_secrets():
+    for text in ("-----BEGIN PUBLIC KEY-----\nMIIB", "-----\n|---|---|", "-----BEGIN CERTIFICATE"):
+        assert mask(text, SECRET_ONLY).text == text

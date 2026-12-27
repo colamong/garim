@@ -10,6 +10,8 @@ _LABELS = {
     Kind.RRN: "[주민번호]",
     Kind.CARD: "[카드번호]",
     Kind.PHONE: "[전화번호]",
+    Kind.DRIVER_LICENSE: "[면허번호]",
+    Kind.PASSPORT: "[여권번호]",
     Kind.ACCOUNT: "[계좌번호]",
     Kind.PRIVATE_IP: "[사설IP]",
 }

@@ -9,21 +9,21 @@
   "answers": {
     "korean": {
       "answers": 2400,
-      "held_moments": 6091,
-      "p50": 4,
+      "held_moments": 6291,
+      "p50": 3,
       "p95": 13,
       "max": 17
     },
     "mixed": {
       "answers": 2400,
-      "held_moments": 70944,
+      "held_moments": 71280,
       "p50": 4,
       "p95": 12,
       "max": 37
     },
     "stress": {
-      "answers": 4401,
-      "held_moments": 70153,
+      "answers": 5601,
+      "held_moments": 75580,
       "p50": 11,
       "p95": 63,
       "max": 63

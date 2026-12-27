@@ -11,8 +11,8 @@ RESULT_PATH = Path(__file__).parent / "results" / "accuracy.json"
 
 DEFAULT_TARGET = (0.98, 0.97)  # 정밀도, 재현율
 TARGETS = {Kind.ACCOUNT: (0.90, 0.85)}
-# 계좌 재현율은 단어가 번호 앞에 온 경우로만 판정한다.
-ACCOUNT_RECALL_GROUP = "account/gold/before"
+# 옆의 단어로 판정하는 항목의 재현율은 단어가 번호 앞에 온 경우로만 판정한다.
+JUDGED_GROUPS = {Kind.ACCOUNT: "account/gold/before", Kind.PASSPORT: "passport/gold/before"}
 
 POLICY = Policy(rrn_reform_date=REFORM_DATE)
 
@@ -31,7 +31,8 @@ def summarize(report: Report) -> dict[str, dict[str, object]]:
     kinds = {}
     for kind, result in report.kinds.items():
         precision_target, recall_target = TARGETS.get(kind, DEFAULT_TARGET)
-        judged = report.groups[ACCOUNT_RECALL_GROUP] if kind is Kind.ACCOUNT else result.recall
+        group = JUDGED_GROUPS.get(kind)
+        judged = result.recall if group is None else report.groups[group]
         kinds[kind.value] = {
             "precision": _rate(result.precision),
             "recall": _rate(result.recall),

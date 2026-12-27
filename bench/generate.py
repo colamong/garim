@@ -222,10 +222,18 @@ def _card(rng: Random, _: int) -> str:
     return _grouped(number, sizes, _card_separator(rng))
 
 
-def _bad_card(rng: Random, _: int) -> str:
+def _wrong_card(rng: Random, separator: str) -> str:
     payload, sizes = _card_payload(rng)
     wrong = (_luhn_check_digit(payload) + rng.randint(1, 9)) % 10
-    return _grouped(f"{payload}{wrong}", sizes, _card_separator(rng))
+    return _grouped(f"{payload}{wrong}", sizes, separator)
+
+
+def _bad_card(rng: Random, _: int) -> str:
+    return _wrong_card(rng, _card_separator(rng))
+
+
+def _mistyped_card(rng: Random, _: int) -> str:
+    return _wrong_card(rng, rng.choice("- "))
 
 
 _AREAS = [
@@ -281,6 +289,39 @@ def _account(rng: Random, _: int) -> str:
     head, sizes = rng.choice(_ACCOUNTS)
     number = head + _digits(rng, sum(sizes) - len(head))
     return _grouped(number, sizes, rng.choices(["-", ""], weights=[7, 3])[0])
+
+
+def _driver_license(separated: bool) -> Maker:
+    def make(rng: Random, _: int) -> str:
+        # 발급되지 않은 번호를 확인할 공식 자료를 찾지 못해 일련번호를 000으로 시작한다.
+        number = f"{rng.randint(11, 28)}{_digits(rng, 2)}000{_digits(rng, 5)}"
+        return _grouped(number, (2, 2, 6, 2), "-" if separated else "")
+
+    return make
+
+
+def _passport(rng: Random, index: int) -> str:
+    if index % 2:
+        return f"M0{_digits(rng, 2)}{rng.choice(string.ascii_uppercase)}{_digits(rng, 4)}"
+    return f"{rng.choice('MSR')}0{_digits(rng, 7)}"
+
+
+def _product_code(rng: Random, _: int) -> str:
+    return rng.choice(string.ascii_uppercase) + _digits(rng, 8)
+
+
+def _serial_number(rng: Random, _: int) -> str:
+    return _text(rng, string.ascii_uppercase, 2) + _digits(rng, 7)
+
+
+def _booking_code(rng: Random, _: int) -> str:
+    return _text(rng, string.ascii_uppercase + string.digits, 6)
+
+
+def _bank_shaped(rng: Random, _: int) -> str:
+    """은행 계좌와 묶음이 같은 다른 번호."""
+    sizes = rng.choice([(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6)])
+    return _grouped(_digits(rng, sum(sizes)), sizes, "-")
 
 
 def _amount(rng: Random, _: int) -> str:
@@ -494,8 +535,17 @@ _GOLD: dict[Kind, list[tuple[str, int, Position | None, Maker]]] = {
         ("word", 60, "before", _rrn(separated=False)),
         ("bare", 30, "bare", _rrn(separated=False)),
     ],
-    Kind.CARD: [("all", 300, None, _card)],
+    Kind.CARD: [("all", 270, None, _card), ("mistyped", 30, "before", _mistyped_card)],
     Kind.PHONE: [("all", 300, None, _phone)],
+    Kind.DRIVER_LICENSE: [
+        ("separator", 270, None, _driver_license(separated=True)),
+        ("word", 30, "before", _driver_license(separated=False)),
+    ],
+    Kind.PASSPORT: [
+        ("before", 240, "before", _passport),
+        ("after", 30, "after", _passport),
+        ("bare", 30, "bare", _passport),
+    ],
     Kind.ACCOUNT: [("before", 270, "before", _account), ("after", 30, "after", _account)],
     Kind.PRIVATE_IP: [("all", 300, None, _private_ip)],
 }
@@ -534,8 +584,19 @@ _FAKE: dict[Kind, list[tuple[str, int, Maker]]] = {
         ("version", 75, _version),
         ("short", 75, _short_phone),
     ],
+    Kind.DRIVER_LICENSE: [
+        ("order", 100, _number(12)),
+        ("invoice", 100, _invoice),
+        ("date_version", 100, _date_or_version),
+    ],
+    Kind.PASSPORT: [
+        ("product", 100, _product_code),
+        ("serial", 100, _serial_number),
+        ("booking", 100, _booking_code),
+    ],
     Kind.ACCOUNT: [
-        ("amount", 57, _amount),
+        ("bank_shaped", 15, _bank_shaped),
+        ("amount", 42, _amount),
         ("date", 57, _date_text),
         ("approval", 57, _number(8)),
         ("customer", 57, _number(12)),
@@ -557,6 +618,11 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "email": ["이메일", "메일 주소", "연락 메일"],
         "rrn": ["주민번호", "주민등록번호", "외국인등록번호", "주민 번호"],
         "card": ["카드번호", "결제 카드", "신용카드 번호"],
+        "driver_license": ["운전면허", "면허번호"],
+        "passport": ["여권번호", "여권"],
+        "product": ["상품 코드", "모델명"],
+        "serial": ["일련번호", "기기 번호"],
+        "booking": ["예약 코드", "확인 코드"],
         "phone": ["전화번호", "휴대폰", "연락처", "대표 연락처"],
         "account": [
             "계좌번호",
@@ -582,8 +648,8 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "invoice": ["송장번호", "등기번호"],
         "date_version": ["기준", "버전"],
         "customer": ["고객번호", "회원번호"],
-        "bad_card": ["카드번호", "참조번호"],
-        "bad_luhn": ["카드번호", "참조번호"],
+        "bad_card": ["참조번호"],
+        "bad_luhn": ["참조번호"],
         "service": ["고객센터", "대표번호"],
         "date": ["날짜", "접수일"],
         "version": ["버전", "빌드"],
@@ -591,6 +657,7 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "short": ["전화번호", "내선"],
         "public": ["서버 IP", "접속 IP"],
         "out_of_range": ["서버 IP", "잘못된 값"],
+        "account/bank_shaped": ["문의번호", "상품 코드"],
         "account/amount": ["계좌이체 금액", "입금액"],
         "account/date": ["입금일", "계좌 개설일"],
         "account/approval": ["이체 승인번호", "입금 승인번호"],
@@ -608,6 +675,11 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
             "외국인등록번호",
             "본인 확인용 주민번호",
         ],
+        "driver_license": ["운전면허 번호", "면허증 번호", "운전면허증"],
+        "passport": ["여권 번호", "passport no", "여권번호"],
+        "product": ["제품 번호", "SKU"],
+        "serial": ["시리얼", "S/N"],
+        "booking": ["PNR", "인증 코드"],
         "card": ["카드번호", "카드", "법인카드", "card number", "결제 수단"],
         "phone": ["전화번호", "핸드폰 번호", "연락처", "tel", "회사 전화", "비상 연락망"],
         "account": [
@@ -630,8 +702,8 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "invoice": ["운송장", "송장 번호"],
         "date_version": ["업데이트", "릴리스"],
         "customer": ["고객 번호", "회원 ID"],
-        "bad_card": ["카드번호", "관리번호"],
-        "bad_luhn": ["카드번호", "관리번호"],
+        "bad_card": ["관리번호"],
+        "bad_luhn": ["관리번호"],
         "service": ["고객센터", "콜센터 번호"],
         "date": ["예약일", "방문 날짜"],
         "version": ["앱 버전", "펌웨어"],
@@ -639,6 +711,7 @@ _LABELS: dict[Split, dict[str, list[str]]] = {
         "short": ["연락처", "전화"],
         "public": ["외부 IP", "접속 기록"],
         "out_of_range": ["IP 주소", "입력값"],
+        "account/bank_shaped": ["접수번호", "예약 번호"],
         "account/amount": ["송금 금액", "이체 한도", "통장 잔액"],
         "account/date": ["송금일", "통장 개설일", "이체 예정일"],
         "account/approval": ["송금 승인번호", "계좌이체 승인번호"],

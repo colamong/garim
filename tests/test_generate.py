@@ -53,6 +53,7 @@ def test_enough_templates_and_none_shared():
 def test_templates_do_not_name_any_kind(split):
     """틀에 항목 이름이 있으면 묶음 구성이 섞인다. 이름은 이름표 자리에서만 온다."""
     names = "주민|외국인|생년|계좌|통장|입금|송금|이체|은행|카드|card|전화|번호|메일|키|주소"
+    names += "|여권|passport|면허"
     for group in load_templates(split):
         for template in group:
             assert template.count("{value}") == 1
@@ -78,9 +79,12 @@ def test_gold_exists_only_in_gold_groups(split):
 def test_group_sizes(split):
     assert groups(split, "rrn/gold/") == {"separator": 210, "word": 60, "bare": 30}
     assert groups(split, "account/gold/") == {"before": 270, "after": 30}
+    assert groups(split, "card/gold/") == {"all": 270, "mistyped": 30}
+    assert groups(split, "driver_license/gold/") == {"separator": 270, "word": 30}
+    assert groups(split, "passport/gold/") == {"before": 240, "after": 30, "bare": 30}
     assert groups(split, "account/fake/") == {
-        **dict.fromkeys(["amount", "date", "approval", "customer", "transaction"], 57),
-        "unnamed_transaction": 15,
+        **dict.fromkeys(["date", "approval", "customer", "transaction"], 57),
+        **{"amount": 42, "bank_shaped": 15, "unnamed_transaction": 15},
     }
     expected = {
         "secret": ["commit", "uuid", "file_hash", "css_name", "short_base64"],
@@ -88,6 +92,8 @@ def test_group_sizes(split):
         "rrn": ["barcode", "order", "invoice", "date_version", "customer", "bad_card"],
         "card": ["bad_luhn", "order", "invoice"],
         "phone": ["service", "date", "version", "short"],
+        "driver_license": ["order", "invoice", "date_version"],
+        "passport": ["product", "serial", "booking"],
         "private_ip": ["public", "out_of_range", "version", "four_part_version"],
     }
     for kind, names in expected.items():
@@ -143,7 +149,7 @@ def test_other_gold_values_are_synthetic_and_well_formed(split):
         digits = digits_of(value.replace("+82", "0"))
         area = re.match(r"02|050\d|0\d\d", digits).group()
         assert digits[len(area)] == "0", "가입자 국번이 0으로 시작하는 번호는 쓰이지 않는다"
-    for _, value in gold_values(split, "card/gold/"):
+    for _, value in gold_values(split, "card/gold/all"):
         numbers = [int(ch) for ch in digits_of(value)]
         doubled = sum(n * 2 - 9 * (n > 4) for n in numbers[-2::-2])
         assert (sum(numbers[-1::-2]) + doubled) % 10 == 0

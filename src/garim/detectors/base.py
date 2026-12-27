@@ -79,6 +79,8 @@ Shape = Sequence["str | Sequence[Shape]"]
 DIGITS = frozenset("0123456789")
 _NOT_JOINED_ON_RIGHT = r"(?![0-9A-Za-z])(?![-.][0-9])"
 DIGIT_JOINERS = frozenset("-.")
+# JSON 문자열 안의 줄바꿈과 탭. 뒤의 영문은 단어가 아니다.
+_ESCAPED_BREAKS = (r"\n", r"\r", r"\t")
 
 
 def digits(count: int) -> list[str]:
@@ -104,9 +106,14 @@ class NumberMatcher:
         return NO
 
 
+def inside_word(left: str) -> bool:
+    """바로 왼쪽이 영문·숫자인지 본다. JSON의 `\\n` 같은 표기는 빈칸으로 친다."""
+    return is_ascii_alnum(left[-1:]) and not left.endswith(_ESCAPED_BREAKS)
+
+
 def joined_on_left(left: str) -> bool:
     """바로 왼쪽이 영문·숫자나 `숫자-`, `숫자.`이면 더 긴 번호의 일부로 본다."""
-    if is_ascii_alnum(left[-1:]):
+    if inside_word(left):
         return True
     return left[-1:] in DIGIT_JOINERS and left[-2:-1] in DIGITS
 

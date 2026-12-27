@@ -11,7 +11,15 @@ LABEL = "[계좌번호]"
         ("계좌 110-000-000001", f"계좌 {LABEL}", [70]),
         ("계좌 110000000001", f"계좌 {LABEL}", [60]),
         ("국민은행 000000-00-000001", f"국민은행 {LABEL}", [70]),
-        ("110-000-000001 신한은행", "110-000-000001 신한은행", []),
+        ("110-000-000001 신한은행", f"{LABEL} 신한은행", [70]),
+        ("110000000001 신한은행", f"{LABEL} 신한은행", [60]),
+        ("110000000001번 계좌로", f"{LABEL}번 계좌로", [60]),
+        ("110000000001(하나은행)", f"{LABEL}(하나은행)", [60]),
+        ("110000000001로 송금", f"{LABEL}로 송금", [60]),
+        ("110000000001 계좌", f"{LABEL} 계좌", [60]),
+        ("110000000001 계좌이체 완료", "110000000001 계좌이체 완료", []),
+        ("110000000001 송금 완료", "110000000001 송금 완료", []),
+        ("110000000001 우리 집", "110000000001 우리 집", []),
         (
             "계좌 110-000-000001, 110-000-000002, 110-000-000003",
             f"계좌 {LABEL}, {LABEL}, {LABEL}",
@@ -81,30 +89,55 @@ def test_context_words(word):
 
 @pytest.mark.parametrize("word", ["", "우리", "하나", "국민", "기업", "번호", "부산"])
 def test_everyday_words_are_not_context(word):
-    text = f"{word} 110-000-000001"
+    text = f"{word} 110000000001"
 
     assert mask(text).text == text
 
 
+@pytest.mark.parametrize(
+    "number",
+    [
+        *("000-00-000001", "110-000-000001", "1002-000-000001", "000000-00-000001"),
+        *("3333-00-0000001", "000-000000-00001", "301-0000-0000-01"),
+    ],
+)
+def test_bank_grouping_is_enough_without_a_word(number):
+    (finding,) = scan(f"보내실 곳은 {number}입니다")
+
+    assert (finding.kind, finding.score) == (Kind.ACCOUNT, 50)
+    assert not scan(f"보내실 곳은 {number}입니다", Policy(thresholds={Kind.ACCOUNT: 51}))
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        *("0000-0000-0000", "0000-0000-00", "00000-0000-0000"),  # 송장, 등기
+        *("000-00-00001", "0000000000-01", "978-89-000000-0-1"),  # 사업자번호, ISBN
+    ],
+)
+def test_other_groupings_need_a_word(number):
+    assert not scan(f"보내실 곳은 {number}입니다", ACCOUNT_ONLY)
+
+
 def test_context_word_must_fit_in_32_characters_on_the_left():
-    assert scan("계좌" + " " * 30 + "110-000-000001")
-    assert not scan("계좌" + " " * 31 + "110-000-000001")
+    assert scan("계좌" + " " * 30 + "110000000001")
+    assert not scan("계좌" + " " * 31 + "110000000001")
 
 
 def test_previous_account_counts_as_context_within_32_characters():
     first = "계좌 110-000-000001"
 
-    assert len(scan(first + "," + " " * 31 + "110-000-000002")) == 2
-    assert len(scan(first + "," + " " * 32 + "110-000-000002")) == 1
+    assert len(scan(first + "," + " " * 31 + "110000000002")) == 2
+    assert len(scan(first + "," + " " * 32 + "110000000002")) == 1
 
 
 def test_previous_item_of_another_kind_is_not_context():
-    text = "010-0000-0000, 110-000-000002"
+    text = "010-0000-0000, 110000000002"
 
-    assert mask(text).text == "[전화번호], 110-000-000002"
+    assert mask(text).text == "[전화번호], 110000000002"
 
 
-@pytest.mark.parametrize("name", ["고객번호", "거래번호", "승인번호", "주문번호", "송장번호"])
+@pytest.mark.parametrize("name", ["고객번호", "거래번호", "승인번호", "주문 번호", "송장 번호"])
 def test_other_number_names_right_before_the_number(name):
     number = "110-000-000001"
 
@@ -123,8 +156,11 @@ def test_account_word_that_names_another_number_is_not_context(name):
     assert scan(f"{name} 말고 계좌를 불러 주시겠어요? {number}")
 
 
-def test_number_without_context_is_released_immediately():
+def test_number_is_held_only_while_it_can_still_be_an_account():
     masker = StreamMasker(ACCOUNT_ONLY)
 
-    assert masker.feed("금액 110-000").text == "금액 110-000"
-    assert masker.feed("-000001").text == "-000001"
+    assert masker.feed("금액 110-000").text == "금액 "
+    assert masker.feed("원").text == "110-000원"
+    assert masker.feed("110000000001").text == ""
+    assert masker.feed(" ").text == ""
+    assert masker.feed("완료").text == "110000000001 완료"

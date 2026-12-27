@@ -1,19 +1,27 @@
-"""계좌번호. 형식만으로는 다른 번호와 구별할 수 없어 왼쪽에 관련 단어가 있을 때만 가린다.
+"""계좌번호. 옆에 관련 단어가 있거나 은행이 쓰는 묶음으로 나뉜 번호를 가린다.
 
 10~14자리는 나무위키 「계좌번호」와 은행별 형식을 정리한 글에서 확인했다. 은행 공식 문서는
-찾지 못했다. 은행마다 묶음이 달라 `-`의 위치는 보지 않는다.
+찾지 못했다. 은행마다 묶음이 달라 단어가 있으면 `-`의 위치는 보지 않는다.
 """
+
+import re
 
 from garim.detectors.base import (
     DIGITS,
     LEFT_CONTEXT,
     NO,
+    WAIT,
     Answer,
     Hit,
     NumberMatcher,
     Undecided,
     Window,
-    joined_on_left,
+)
+from garim.detectors.context import (
+    FollowingWords,
+    any_word,
+    last_other_number_name,
+    last_position,
 )
 from garim.model import Kind, Policy
 
@@ -25,10 +33,9 @@ CONTEXT_WORDS = (
     *("부산은행", "대구은행", "광주은행", "전북은행", "경남은행", "제주은행"),
     *("SC제일", "씨티"),
 )
-# 번호 바로 앞에 있으면 계좌가 아닌 다른 번호의 이름표다.
-OTHER_NUMBER_NAMES = ("고객번호", "거래번호", "승인번호", "주문번호", "송장번호")
 OTHER_NAME_REACH = 10
 
+GROUPED_SCORE = 50
 PLAIN_SCORE = 60
 SEPARATED_SCORE = 70
 
@@ -36,36 +43,69 @@ _NEXT_DIGIT = ["-?", "[0-9]"]
 _OPTIONAL_DIGIT = [[_NEXT_DIGIT, []]]
 _MATCHER = NumberMatcher({"account": ["[0-9]", *_NEXT_DIGIT * 9, *_OPTIONAL_DIGIT * 4]})
 
+# 은행이 쓰는 묶음 중 송장(4-4-4)·등기(5-4-4)·사업자번호(3-2-5)와 겹치지 않는 것
+_BANK_GROUPS = (
+    *((3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6)),
+    *((4, 2, 7), (3, 6, 5), (3, 4, 4, 2)),
+)
+_BANK_GROUPED = re.compile(
+    "|".join("-".join(f"[0-9]{{{size}}}" for size in sizes) for sizes in _BANK_GROUPS)
+)
+
+_MOVING_MONEY = ("입금", "송금", "이체")
+_NAME_AFTER = FollowingWords(
+    any_word(*(word for word in CONTEXT_WORDS if word not in _MOVING_MONEY)),
+    ["번?", "으?", "로", " ?", *any_word(*_MOVING_MONEY)],
+)
+# `번호 계좌이체 완료`의 번호는 계좌가 아니라 거래번호일 때가 많다.
+_ACCOUNT_WORD, _TRANSFER = "계좌", "이체"
+
 
 class AccountDetector:
     kind = Kind.ACCOUNT
     first = DIGITS
 
     def match(self, w: Window, policy: Policy) -> Answer:
-        # 왼쪽만 보고 정해지는 조건을 먼저 본다. 단어가 없으면 번호를 붙잡지 않는다.
-        if joined_on_left(w.left) or not _has_context(w):
-            return NO
         found = _MATCHER.match(w)
+        if found is NO:
+            return NO
+        # 다른 번호의 이름표가 붙은 번호는 붙잡지 않는다.
+        evidence, other_name = _evidence(w), last_other_number_name(w.left)
+        close = len(w.left) - OTHER_NAME_REACH
+        if other_name > evidence or (other_name >= 0 and other_name >= close):
+            return NO
         if isinstance(found, Undecided):
             return found
         value = found.group()
+        if evidence < 0:
+            named = _named_after(w.text[len(value) :], w.at_end)
+            if named is WAIT:
+                return WAIT
+            if not named:
+                return (
+                    Hit(len(value), GROUPED_SCORE, "account")
+                    if _BANK_GROUPED.fullmatch(value)
+                    else NO
+                )
         score = SEPARATED_SCORE if "-" in value else PLAIN_SCORE
         return Hit(len(value), score, "account")
 
 
-def _has_context(w: Window) -> bool:
-    """번호에 가장 가까운 단서가 계좌인지 본다.
-
-    `이체 거래번호`처럼 계좌 단어 뒤에 다른 번호의 이름이 오면 그 이름이 번호를 가리킨다.
-    """
-    other_name = _last_position(w.left, OTHER_NUMBER_NAMES)
-    if other_name >= 0 and any(name in w.left[-OTHER_NAME_REACH:] for name in OTHER_NUMBER_NAMES):
-        return False
-    evidence = _last_position(w.left, CONTEXT_WORDS)
+def _evidence(w: Window) -> int:
+    """번호에 가장 가까운 계좌 단서의 위치. 없으면 -1이다."""
+    evidence = last_position(w.left, CONTEXT_WORDS)
     if w.prev_kind is Kind.ACCOUNT and w.prev_gap <= LEFT_CONTEXT:
         evidence = max(evidence, len(w.left) - w.prev_gap)
-    return evidence > other_name
+    return evidence
 
 
-def _last_position(text: str, words: tuple[str, ...]) -> int:
-    return max(text.rfind(word) for word in words)
+def _named_after(rest: str, at_end: bool) -> bool | Undecided:
+    found = _NAME_AFTER.match(rest, at_end)
+    if not isinstance(found, re.Match):
+        return WAIT if found is WAIT else False
+    if not found.group().endswith(_ACCOUNT_WORD):
+        return True
+    after = rest[found.end() : found.end() + len(_TRANSFER)]
+    if not at_end and after != _TRANSFER and _TRANSFER.startswith(after):
+        return WAIT
+    return after != _TRANSFER

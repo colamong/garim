@@ -7,13 +7,16 @@ import calendar
 import ipaddress
 import re
 import unicodedata
+from dataclasses import replace
 
 from garim.model import Finding, Kind, Policy
 
 HYPHENS = "‐‑‒–—―−－"
 SPACES = "\u00a0\u2007\u202f\u3000"
 
-BEFORE = r"(?<![0-9A-Za-z])(?<![0-9][-.])"
+# JSON 문자열 안의 줄바꿈·탭 표기 뒤에서는 새 단어가 시작된다.
+WORD_START = r"(?:(?<![0-9A-Za-z])|(?<=\\[nrt]))"
+BEFORE = rf"{WORD_START}(?<![0-9][-.])"
 AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
 S = "[-. ]?"
 
@@ -63,10 +66,10 @@ SECRETS = {
     "secret.google": rf"AIza{U}{{35,}}",
     "secret.slack": rf"(?:xox[abeoprs]|xapp-\d)-[0-9A-Za-z-]{{10}}{U}*",
     "secret.jwt": rf"eyJ{U}{{20,}}(?:\.{U}+)*",
+    "secret.private_key": r"-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED) )?PRIVATE KEY-----"
+    r"[0-9A-Za-z+/=\r\n\\-]*",
 }
-SECRET_PATTERNS = {
-    rule: re.compile("(?<![0-9A-Za-z])" + body, re.ASCII) for rule, body in SECRETS.items()
-}
+SECRET_PATTERNS = {rule: re.compile(WORD_START + body, re.ASCII) for rule, body in SECRETS.items()}
 EMAIL = re.compile(r"([0-9A-Za-z][0-9A-Za-z._%+-]*)@([0-9A-Za-z][0-9A-Za-z-]*(?:\.[0-9A-Za-z-]+)+)")
 ACCOUNT = re.compile(rf"{BEFORE}\d(?:-?\d){{9,13}}{AFTER}", re.ASCII)
 ACCOUNT_WORDS = re.compile(
@@ -74,7 +77,25 @@ ACCOUNT_WORDS = re.compile(
     "|(?:국민|우리|하나|기업|부산|대구|광주|전북|경남|제주)은행|SC제일|씨티"
 )
 IPV4 = re.compile(rf"{BEFORE}(?:\d{{1,3}}\.){{3}}\d{{1,3}}{AFTER}", re.ASCII)
-OTHER_NUMBER = re.compile("(?:고객|거래|승인|주문|송장)번호")
+OTHER_NUMBER = re.compile("(?:고객|거래|승인|주문|송장) ?번호")
+BANK_GROUPS = re.compile(
+    r"\d{3}-\d\d-\d{6}|\d{3,4}-\d{3}-\d{6}|\d{6}-\d\d-\d{6}|\d{4}-\d\d-\d{7}"
+    r"|\d{3}-\d{6}-\d{5}|\d{3}-\d{4}-\d{4}-\d\d",
+    re.ASCII,
+)
+LINK = r"번?[은는이가을를도의]? ?\(?"
+BANKS_AFTER = "|".join(
+    word for word in ACCOUNT_WORDS.pattern.split("|") if word not in ("입금", "송금", "이체")
+)
+ACCOUNT_AFTER = re.compile(
+    rf"{LINK}(?:{BANKS_AFTER})(?<!계좌(?=이체))|번?으?로 ?(?:입금|송금|이체)"
+)
+CARD_AFTER = re.compile(rf"{LINK}(?:신용|체크|법인)?카드")
+PASSPORT = re.compile(
+    rf"{BEFORE}(?:[A-Z]\d{{8}}|[A-Z]\d{{3}}[A-Z]\d{{4}}|[A-Z]{{2}}\d{{7}}){AFTER}", re.ASCII
+)
+PASSPORT_AFTER = re.compile(rf"{LINK}(?:여권|[Pp]assport)")
+LICENSE = re.compile(rf"{BEFORE}(?:1[1-9]|2[0-8])[- ]?\d\d[- ]?\d{{6}}[- ]?\d\d{AFTER}", re.ASCII)
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
 
 
@@ -91,6 +112,8 @@ def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
         *_rrns(plain, policy),
         *_cards(plain),
         *_phones(plain),
+        *_licenses(plain),
+        *_passports(plain),
         *_accounts(plain),
         *_ips(plain),
     ]
@@ -99,8 +122,10 @@ def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
 
     chosen: list[Finding] = []
     for finding in candidates:
-        if finding.kind is Kind.ACCOUNT and not _looks_like_account(plain, finding, chosen):
-            continue
+        if finding.kind is Kind.ACCOUNT:
+            finding = _judge_account(plain, finding, chosen)
+            if finding is None:
+                continue
         if finding.kind not in policy.kinds or finding.score < policy.thresholds[finding.kind]:
             continue
         if not chosen or finding.start >= chosen[-1].end:
@@ -154,26 +179,68 @@ def _phones(text: str):
 
 
 def _cards(text: str):
+    # 같은 자리에서 Luhn이 맞는 번호가 있으면 틀린 번호는 버린다.
+    mistyped, valid_starts = [], set()
     for pattern in CARDS:
         for m in _matches(pattern, text):
             numbers = [int(ch) for ch in m.group() if ch.isdigit()]
             total = sum(numbers[-1::-2]) + sum(LUHN_DOUBLED[n] for n in numbers[-2::-2])
-            if total % 10:
-                continue
             separated = len(numbers) < len(m.group())
-            worded = re.search("카드|card", text[max(0, m.start() - 32) : m.start()], re.IGNORECASE)
+            left = text[max(0, m.start() - 32) : m.start()]
+            worded = re.search("카드|card", left, re.IGNORECASE)
+            if total % 10:
+                # 다른 번호 이름을 지우고 남은 오른쪽에 카드라는 말이 있어야 한다.
+                *_, nearest = re.split("(?:고객|거래|승인|주문|송장) ?번호", left)
+                named = re.search("카드|card", nearest, re.IGNORECASE)
+                if not named and nearest == left:
+                    named = CARD_AFTER.match(text, m.end())
+                if named and re.fullmatch(r"\d{1,6}(?:[- ]\d{1,6})+", m.group()):
+                    mistyped.append(Finding(Kind.CARD, m.start(), m.end(), 60, "card"))
+                continue
+            valid_starts.add(m.start())
             yield Finding(Kind.CARD, m.start(), m.end(), 80 if separated or worded else 60, "card")
+    yield from (finding for finding in mistyped if finding.start not in valid_starts)
+
+
+def _licenses(text: str):
+    for m in _matches(LICENSE, text):
+        named = "면허" in text[max(0, m.start() - 32) : m.start()]
+        separated = len(re.findall("[- ]", m.group())) == 3
+        score = 80 if named else 60 if separated else 40
+        yield Finding(Kind.DRIVER_LICENSE, m.start(), m.end(), score, "driver_license")
+
+
+def _passports(text: str):
+    for m in _matches(PASSPORT, text):
+        left = text[max(0, m.start() - 32) : m.start()]
+        named = re.search("여권|passport", left, re.IGNORECASE)
+        named = named or PASSPORT_AFTER.match(text, m.end())
+        korean = re.fullmatch(r"[MSRGD]\d+[A-Z]\d+", m.group())
+        score = 80 if named else 60 if korean else 40
+        yield Finding(Kind.PASSPORT, m.start(), m.end(), score, "passport")
 
 
 def _accounts(text: str):
+    """점수는 단어가 있을 때의 값이다. 단어가 없으면 고를 때 낮춘다."""
     for m in _matches(ACCOUNT, text):
         yield Finding(Kind.ACCOUNT, m.start(), m.end(), 70 if "-" in m.group() else 60, "account")
 
 
-def _looks_like_account(text: str, finding: Finding, chosen: list[Finding]) -> bool:
-    start = finding.start
+def _judge_account(text: str, finding: Finding, chosen: list[Finding]) -> Finding | None:
+    start, end = finding.start, finding.end
     if OTHER_NUMBER.search(text[max(0, start - 10) : start]):
-        return False
+        return None
+    if _has_account_on_left(text, finding, chosen):
+        return finding
+    if OTHER_NUMBER.search(text[max(0, start - 32) : start]):
+        return None
+    if ACCOUNT_AFTER.match(text, end):
+        return finding
+    return replace(finding, score=50) if BANK_GROUPS.fullmatch(text, start, end) else None
+
+
+def _has_account_on_left(text: str, finding: Finding, chosen: list[Finding]) -> bool:
+    start = finding.start
     # 마지막으로 나온 다른 번호 이름 뒤에 계좌 단어나 직전 계좌가 있어야 한다.
     left = max(0, start - 32)
     names = [m.start() for m in OTHER_NUMBER.finditer(text[left:start])]
@@ -204,6 +271,9 @@ def _secrets(text: str):
 def _emails(text: str):
     for m in _matches(EMAIL, text):
         local, domain = m.groups()
+        backslashes = re.search(r"\\*\Z", text[: m.start()]).group()
+        if len(backslashes) % 2 and local[0] in "nrt":
+            continue
         # `git@`은 저장소 주소다. 아이디 중간에서 시작한 경우도 전체 아이디로 본다.
         whole = re.search(r"[0-9A-Za-z._%+-]*\Z", text[: m.start()]).group() + local
         version = re.match(r"v?\d+\.\d+\.\d", domain)

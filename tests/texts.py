@@ -11,6 +11,8 @@ WORDS = [
     *["계좌 ", "계좌이체 ", "신한은행 ", "우리 ", "하나은행 ", "입금 ", "통장: "],
     *["거래번호 ", "이체 거래번호 다시 불러 주세요. ", "주민 번호 ", "주문번호: ", "고객번호"],
     *["카드 ", "card: ", "CARD "],
+    *["여권 ", "Passport: ", "면허증 ", "번 계좌로 ", "로 송금", " 신한은행 ", " (체크카드) "],
+    *["은 여권번호 ", " 계좌이체 ", "(계좌", "\\n", "\\\\n", "\\t"],
     *["전화 ", "입니다", "로 연락 주세요. ", "안녕하세요 ", "가", " 그리고 ", "。", "😀", "👩‍👩‍👧"],
     *[
         "hello ",
@@ -95,6 +97,30 @@ def _account_list(rng: Random) -> str:
     return "계좌 " + f",{gap}".join(_account(rng) for _ in range(rng.randint(2, 4)))
 
 
+def _license(rng: Random) -> str:
+    parts = [str(rng.randint(9, 30)), *(_digits(rng, size) for size in (2, 6, 2))]
+    return rng.choice(["-", "-", *SEPARATORS]).join(parts)
+
+
+def _passport(rng: Random) -> str:
+    letters = [rng.choice("MSRPxA") for _ in range(2)]
+    shapes = [_digits(rng, 8), _digits(rng, 3) + letters[1] + _digits(rng, 4)]
+    return letters[0] + rng.choice([*shapes, letters[1] + _digits(rng, 7), _digits(rng, 7)])
+
+
+def _bank_account(rng: Random) -> str:
+    groups = [(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6), (4, 2, 7), (3, 6, 5), (3, 4, 4, 2)]
+    return "-".join(_digits(rng, size) for size in rng.choice([*groups, (4, 4, 4), (3, 2, 5)]))
+
+
+def _private_key(rng: Random) -> str:
+    kind = rng.choice(["", "RSA ", "EC ", "OPENSSH ", "PUBLIC "])
+    line_break = rng.choice(["\n", "\\n"])
+    head = f"-----BEGIN {kind}PRIVATE KEY-----"
+    body = "".join(rng.choices("aB3+/=", k=rng.choice([0, 5, 90])))
+    return line_break.join([head, body, "-----END "])
+
+
 def _ip(rng: Random) -> str:
     network = rng.choice(["10.0", "10.255", "172.16", "172.31", "172.32", "192.168", "8.8", "10"])
     host = ".".join(str(rng.choice([0, 1, 9, 25, 99, 100, 255, 256, 300])) for _ in range(2))
@@ -139,6 +165,10 @@ def random_text(rng: Random) -> str:
                 _card,
                 _account,
                 _account_list,
+                _license,
+                _passport,
+                _bank_account,
+                _private_key,
                 _ip,
                 _secret,
                 _email,

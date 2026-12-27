@@ -1,6 +1,6 @@
 {
   "split": "test",
-  "dataset_sha256": "177adfed4d5b0a52f6dac3ab7da4d8e1a1d1f0ba9996876d94ddf5bd83550f72",
+  "dataset_sha256": "df31a3f81305abb5f1549eaa82fffd9476f9ffcc2317c47ea085387bdbde9ce6",
   "kinds": {
     "secret": {
       "precision": {
@@ -109,30 +109,30 @@
     },
     "card": {
       "precision": {
-        "success": 300,
-        "total": 303,
-        "value": 0.9901,
+        "success": 296,
+        "total": 299,
+        "value": 0.99,
         "ci95": [
           0.971,
           0.997
         ]
       },
       "recall": {
-        "success": 300,
+        "success": 296,
         "total": 300,
-        "value": 1.0,
+        "value": 0.9867,
         "ci95": [
-          0.987,
-          1.0
+          0.966,
+          0.995
         ]
       },
       "judged_recall": {
-        "success": 300,
+        "success": 296,
         "total": 300,
-        "value": 1.0,
+        "value": 0.9867,
         "ci95": [
-          0.987,
-          1.0
+          0.966,
+          0.995
         ]
       },
       "extra_characters": 0,
@@ -177,32 +177,102 @@
       },
       "pass": true
     },
-    "account": {
+    "driver_license": {
       "precision": {
-        "success": 248,
-        "total": 263,
-        "value": 0.943,
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
         "ci95": [
-          0.908,
-          0.965
+          0.987,
+          1.0
         ]
       },
       "recall": {
-        "success": 248,
+        "success": 300,
         "total": 300,
-        "value": 0.8267,
+        "value": 1.0,
         "ci95": [
-          0.78,
-          0.865
+          0.987,
+          1.0
         ]
       },
       "judged_recall": {
-        "success": 248,
-        "total": 270,
-        "value": 0.9185,
+        "success": 300,
+        "total": 300,
+        "value": 1.0,
         "ci95": [
-          0.88,
-          0.946
+          0.987,
+          1.0
+        ]
+      },
+      "extra_characters": 0,
+      "target": {
+        "precision": 0.98,
+        "recall": 0.97
+      },
+      "pass": true
+    },
+    "passport": {
+      "precision": {
+        "success": 270,
+        "total": 270,
+        "value": 1.0,
+        "ci95": [
+          0.986,
+          1.0
+        ]
+      },
+      "recall": {
+        "success": 270,
+        "total": 300,
+        "value": 0.9,
+        "ci95": [
+          0.861,
+          0.929
+        ]
+      },
+      "judged_recall": {
+        "success": 240,
+        "total": 240,
+        "value": 1.0,
+        "ci95": [
+          0.984,
+          1.0
+        ]
+      },
+      "extra_characters": 0,
+      "target": {
+        "precision": 0.98,
+        "recall": 0.97
+      },
+      "pass": true
+    },
+    "account": {
+      "precision": {
+        "success": 279,
+        "total": 308,
+        "value": 0.9058,
+        "ci95": [
+          0.868,
+          0.934
+        ]
+      },
+      "recall": {
+        "success": 279,
+        "total": 300,
+        "value": 0.93,
+        "ci95": [
+          0.895,
+          0.954
+        ]
+      },
+      "judged_recall": {
+        "success": 262,
+        "total": 270,
+        "value": 0.9704,
+        "ci95": [
+          0.943,
+          0.985
         ]
       },
       "extra_characters": 0,
@@ -439,12 +509,21 @@
       ]
     },
     "card/gold/all": {
-      "success": 300,
-      "total": 300,
+      "success": 270,
+      "total": 270,
       "value": 1.0,
       "ci95": [
-        0.987,
+        0.986,
         1.0
+      ]
+    },
+    "card/gold/mistyped": {
+      "success": 26,
+      "total": 30,
+      "value": 0.8667,
+      "ci95": [
+        0.703,
+        0.947
       ]
     },
     "card/fake/bad_luhn": {
@@ -519,31 +598,139 @@
         0.049
       ]
     },
-    "account/gold/before": {
-      "success": 248,
+    "driver_license/gold/separator": {
+      "success": 270,
       "total": 270,
-      "value": 0.9185,
+      "value": 1.0,
       "ci95": [
-        0.88,
-        0.946
+        0.986,
+        1.0
       ]
     },
-    "account/gold/after": {
-      "success": 0,
+    "driver_license/gold/word": {
+      "success": 30,
       "total": 30,
+      "value": 1.0,
+      "ci95": [
+        0.886,
+        1.0
+      ]
+    },
+    "driver_license/fake/order": {
+      "success": 0,
+      "total": 100,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.114
+        0.037
+      ]
+    },
+    "driver_license/fake/invoice": {
+      "success": 0,
+      "total": 100,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.037
+      ]
+    },
+    "driver_license/fake/date_version": {
+      "success": 0,
+      "total": 100,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.037
+      ]
+    },
+    "passport/gold/before": {
+      "success": 240,
+      "total": 240,
+      "value": 1.0,
+      "ci95": [
+        0.984,
+        1.0
+      ]
+    },
+    "passport/gold/after": {
+      "success": 15,
+      "total": 30,
+      "value": 0.5,
+      "ci95": [
+        0.332,
+        0.668
+      ]
+    },
+    "passport/gold/bare": {
+      "success": 15,
+      "total": 30,
+      "value": 0.5,
+      "ci95": [
+        0.332,
+        0.668
+      ]
+    },
+    "passport/fake/product": {
+      "success": 0,
+      "total": 100,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.037
+      ]
+    },
+    "passport/fake/serial": {
+      "success": 0,
+      "total": 100,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.037
+      ]
+    },
+    "passport/fake/booking": {
+      "success": 0,
+      "total": 100,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.037
+      ]
+    },
+    "account/gold/before": {
+      "success": 262,
+      "total": 270,
+      "value": 0.9704,
+      "ci95": [
+        0.943,
+        0.985
+      ]
+    },
+    "account/gold/after": {
+      "success": 17,
+      "total": 30,
+      "value": 0.5667,
+      "ci95": [
+        0.392,
+        0.726
+      ]
+    },
+    "account/fake/bank_shaped": {
+      "success": 15,
+      "total": 15,
+      "value": 1.0,
+      "ci95": [
+        0.796,
+        1.0
       ]
     },
     "account/fake/amount": {
       "success": 0,
-      "total": 57,
+      "total": 42,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.063
+        0.084
       ]
     },
     "account/fake/date": {
@@ -583,12 +770,12 @@
       ]
     },
     "account/fake/unnamed_transaction": {
-      "success": 15,
+      "success": 14,
       "total": 15,
-      "value": 1.0,
+      "value": 0.9333,
       "ci95": [
-        0.796,
-        1.0
+        0.702,
+        0.988
       ]
     },
     "private_ip/gold/all": {

@@ -12,6 +12,8 @@ def test_kind_order_is_detection_priority():
         "RRN",
         "CARD",
         "PHONE",
+        "DRIVER_LICENSE",
+        "PASSPORT",
         "ACCOUNT",
         "PRIVATE_IP",
     ]
@@ -40,7 +42,7 @@ def test_generalize_is_allowed_for_supported_kinds(kind):
     assert Policy(actions={kind: Action.GENERALIZE}).actions[kind] is Action.GENERALIZE
 
 
-@pytest.mark.parametrize("kind", [Kind.SECRET, Kind.EMAIL, Kind.CARD, Kind.ACCOUNT])
+@pytest.mark.parametrize("kind", sorted(set(Kind) - {Kind.RRN, Kind.PHONE, Kind.PRIVATE_IP}))
 def test_generalize_is_rejected_for_unsupported_kinds(kind):
     with pytest.raises(PolicyError):
         Policy(actions={kind: Action.GENERALIZE})
@@ -60,9 +62,9 @@ def test_threshold_bounds_are_inclusive(threshold):
 @pytest.mark.parametrize(
     "fields",
     [
-        {"kinds": {"passport"}},
-        {"thresholds": {"passport": 50}},
-        {"actions": {"passport": Action.LABEL}},
+        {"kinds": {"address"}},
+        {"thresholds": {"address": 50}},
+        {"actions": {"address": Action.LABEL}},
         {"actions": {Kind.RRN: "erase"}},
         {"rrn_reform_date": "2020-10-05"},
     ],

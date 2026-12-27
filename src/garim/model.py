@@ -23,6 +23,8 @@ class Kind(StrEnum):
     RRN = "rrn"
     CARD = "card"
     PHONE = "phone"
+    DRIVER_LICENSE = "driver_license"
+    PASSPORT = "passport"
     ACCOUNT = "account"
     PRIVATE_IP = "private_ip"
 

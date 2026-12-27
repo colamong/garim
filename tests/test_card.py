@@ -92,6 +92,34 @@ def test_groups(number, groups, separator):
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("카드번호 4111-1111-1111-1112", f"카드번호 {LABEL}"),
+        ("4111 1111 1111 1112 카드로 결제", f"{LABEL} 카드로 결제"),
+        ("4111 1111 1111 1112(법인카드)", f"{LABEL}(법인카드)"),
+        ("카드 3782-822463-10006", f"카드 {LABEL}"),
+    ],
+)
+def test_named_card_is_masked_even_when_a_digit_is_wrong(text, expected):
+    assert mask(text, Policy(kinds=frozenset({Kind.CARD}))).text == expected
+    assert [finding.score for finding in scan(text)] == [60]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "4111-1111-1111-1112",
+        "카드 4111111111111112",  # 카드 옆의 붙여 쓴 16자리는 주문번호일 수 있다
+        "카드 결제 승인번호 4111-1111-1111-1112",
+        "카드 4111-111111111112",
+        "4111-1111-1111-1112 확인",
+    ],
+)
+def test_wrong_check_digit_needs_a_name_and_groups(text):
+    assert mask(text, Policy(kinds=frozenset({Kind.CARD}))).text == text
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "4111111111111112",

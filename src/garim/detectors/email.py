@@ -17,6 +17,9 @@ _TAIL = frozenset(_ALNUM + "-.")
 # `git@host:org/repo`는 사람의 주소가 아니라 저장소 주소다.
 _REPOSITORY_USER = "git"
 
+# JSON의 `\n`에서 `n`까지 가리면 역슬래시만 남아 JSON이 깨진다.
+_ESCAPE_LETTERS = frozenset("nrt")
+
 _LOCAL = r"[0-9A-Za-z][0-9A-Za-z._%+-]*+"
 _DOMAIN = r"[0-9A-Za-z][0-9A-Za-z-]*+(?:\.[0-9A-Za-z-]++)*"
 _CONFIRMED = re.compile(rf"{_LOCAL}@{_DOMAIN}?\.[A-Za-z]{{2}}")
@@ -32,6 +35,8 @@ class EmailDetector:
     first = frozenset(_ALNUM)
 
     def match(self, w: Window, policy: Policy) -> Answer:
+        if w.text[0] in _ESCAPE_LETTERS and _ends_with_open_backslash(w.left):
+            return NO
         confirmed = _CONFIRMED.match(w.text)
         if confirmed is None and not _UNFINISHED.fullmatch(w.text):
             return NO
@@ -48,6 +53,11 @@ class EmailDetector:
         # 끝의 마침표는 문장 부호일 수 있어 스캐너가 다음 글자를 보고 정한다.
         length = len(w.text.removesuffix("."))
         return Open(length, SCORE, "email", _TAIL) if at else NO
+
+
+def _ends_with_open_backslash(left: str) -> bool:
+    """`\\\\`는 역슬래시 글자 하나라서 다음 글자와 짝을 이루지 않는다."""
+    return (len(left) - len(left.rstrip("\\"))) % 2 == 1
 
 
 def _is_repository_user(left: str, local: str) -> bool:

@@ -7,6 +7,7 @@ def report(precision, recall, account_before=(270, 270)):
     result = KindResult(Rate(*recall), Rate(*precision), 0)
     groups = {
         "account/gold/before": Rate(*account_before),
+        "passport/gold/before": result.recall,
         "account/gold/after": Rate(0, 30),
     }
     return Report(dict.fromkeys(Kind, result), groups)

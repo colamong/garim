@@ -32,8 +32,10 @@ def test_scanner_agrees_with_reference():
     for name in ("mobile", "landline", "internet", "personal"):
         assert {rules[f"phone.{name}", score] > 0 for score in (60, 80)} == {True}
     assert {score for rule, score in rules if rule == "card"} == {60, 80}
-    assert {score for rule, score in rules if rule == "account"} == {60, 70}
+    assert {score for rule, score in rules if rule == "account"} == {50, 60, 70}
+    assert {score for rule, score in rules if rule == "driver_license"} == {40, 60, 80}
+    assert {score for rule, score in rules if rule == "passport"} == {40, 60, 80}
     assert rules["private_ip", 80] > 0
-    for name in ("aws", "github", "openai", "anthropic", "google", "slack", "jwt"):
+    for name in ("aws", "github", "openai", "anthropic", "google", "slack", "jwt", "private_key"):
         assert rules[f"secret.{name}", 90] > 0
     assert rules["email", 80] > 0
