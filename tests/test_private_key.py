@@ -180,6 +180,49 @@ def test_body_does_not_leak_from_a_list_in_json_in_json():
     assert len(json.loads(json.loads(masked)["a"])) == len(lines)
 
 
+@pytest.mark.parametrize("depth", [2, 3, 4])
+def test_block_in_json_in_json(depth):
+    """도구 호출의 인자가 든 요청을 통째로 JSON 로그로 남긴 모양."""
+
+    def nested(value):
+        for _ in range(depth):
+            value = json.dumps({"key": value, "next": "ok"}, ensure_ascii=False)
+        return value
+
+    lines = [marker("BEGIN", "RSA "), "aB3x" * 16, "gGcGvCVv=", marker("END", "RSA ")]
+    for line_break in ("\n", "\r\n"):
+        text = nested(line_break.join(lines))
+        check(text, nested(LABEL))
+        for chunks in two_splits(text):
+            assert stream(chunks) == nested(LABEL)
+
+
+@pytest.mark.parametrize("indent", [None, 2])
+def test_body_does_not_leak_from_lines_with_breaks_in_json_in_json(indent):
+    lines = [marker("BEGIN"), "aB3x" * 16, "gGcGvCVv=", marker("END")]
+    arguments = json.dumps({"a": json.dumps([line + "\n" for line in lines], indent=indent)})
+
+    masked = mask(arguments).text
+    assert "gGcG" not in masked
+    json.loads(masked)
+    for chunks in two_splits(arguments):
+        assert stream(chunks) == masked
+
+
+def test_text_after_a_marker_in_json_in_json_is_left_alone():
+    for rest in ("\n다음 줄", "\n\n끝", "\r\n끝"):
+        text = json.dumps(
+            json.dumps(marker("BEGIN") + rest, ensure_ascii=False), ensure_ascii=False
+        )
+        check(text, text.replace(marker("BEGIN"), LABEL))
+
+
+def test_body_after_a_header_on_the_line_of_the_marker_does_not_leak_from_a_list():
+    text = json.dumps([f"{marker('BEGIN')} Comment: k {'aB3x' * 16}", "gGcGvCVv"])
+
+    check(text, json.dumps([LABEL, LABEL], ensure_ascii=False))
+
+
 @pytest.mark.parametrize(
     "after", ['", "utf8", "strict")', "', 'v2'] = parts", '" + "seoul" + "done"']
 )

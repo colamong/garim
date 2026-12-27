@@ -27,7 +27,9 @@ _END_PREFIX = re.compile(prefix(marker("END")))
 # JSON에서는 `/`를 `\/`로, `+`와 `=`를 `\u002B`와 `\u003d`로 적기도 한다.
 _LETTER = rf"(?:[0-9A-Za-z+/]|{FILLER}/|{UNICODE_ESCAPE_START}[/{ESCAPED_PLUS}])"
 _PADDING = rf"(?:=|{UNICODE_ESCAPE_START}=)"
-_UNFINISHED_ESCAPE = f"{FILLER}{{1,5}}"
+# JSON을 다시 JSON 문자열에 담으면 줄바꿈이 `\\n`, `\\\\n`, `\\\\\\\\n`이 된다.
+_NESTED_BREAK = rf"(?:{FILLER}\\){{1,4}}[nr]"
+_UNFINISHED_ESCAPE = rf"(?:(?:{FILLER}\\){{1,4}}{FILLER}?|{FILLER}{{1,5}})"
 _FIRST_LETTER = re.compile(_LETTER)
 _LETTERS = re.compile(rf"(?:[0-9A-Za-z+/]++|{_LETTER})*+")
 _LETTERS_SO_FAR = re.compile(f"{_LETTER}*+(?:{_UNFINISHED_ESCAPE})?")
@@ -36,7 +38,9 @@ _PADDINGS = re.compile(f"{_PADDING}*+")
 # 이만큼 이어진 글자는 뒤에 무엇이 와도 본문으로 본다. 더 짧으면 줄이 거기서 끝나야 한다.
 _LONG = rf"{_LETTER}{{16}}"
 _SPACES = rf"(?: |{FILLER}?\t)*+"
-_LINE = re.compile(rf"{_LETTER}++{_PADDING}*+{_SPACES}(?:{FILLER}?[\r\n\"'`]|-----END)")
+_LINE = re.compile(
+    rf"{_LETTER}++{_PADDING}*+{_SPACES}(?:{FILLER}?[\r\n\"'`]|{_NESTED_BREAK}|-----END)"
+)
 _LINE_SO_FAR = re.compile(
     rf"{_LETTER}*+{_PADDING}*+{_SPACES}(?:{_UNFINISHED_ESCAPE}|-----(?:EN?)?|-{{1,4}})?"
 )
@@ -53,7 +57,7 @@ _HEADER_VALUE_STOPS = re.compile(f"{FILLER}|-{{0,4}}")
 # 빈칸은 이만큼씩 버린다. 더 붙잡으면 닫는 줄까지 64자를 넘는다.
 _MAX_BLANKS = 12
 _BLANK = rf"(?:{FILLER}?[\r\n\t]| )"
-_BLANKS = re.compile(f"{_BLANK}{{0,{_MAX_BLANKS}}}+")
+_BLANKS = re.compile(f"(?:{_NESTED_BREAK}){{1,2}}+|{_BLANK}{{0,{_MAX_BLANKS}}}+")
 _FULL_BLANKS = re.compile(f"{_BLANK}{{{_MAX_BLANKS}}}")
 
 # 로그처럼 줄마다 다른 글이 낀 본문은 긴 줄만 이어서 본다. 머리말 두 줄을 넘길 수 있는 거리다.
@@ -61,9 +65,9 @@ _MAX_GAP = 256
 # 소스 코드의 `" +` 줄바꿈 `"`, 목록의 `", "`, 인용문의 `> `처럼 기호만 끼면 짧은 줄도 본다.
 _MAX_GLUE = 24
 _GLUE_CHARACTERS = r"[\0 \t\r\n\"'`,.;+*/|>#\\-]"
-_LINE_BREAK = re.compile(r"[\r\n]")
-_SEPARATOR = rf"[\r\n]|[\"'`]{_SPACES}[,+]{_SPACES}{FILLER}?[\"'`]"
-_GLUE = re.compile(rf"(?=.*(?:{_SEPARATOR})){_GLUE_CHARACTERS}*", re.DOTALL)
+_LINE_BREAK = re.compile(rf"[\r\n]|{_NESTED_BREAK}")
+_SEPARATOR = rf"[\r\n]|{_NESTED_BREAK}|[\"'`]{_SPACES}[,+]{_SPACES}{FILLER}?[\"'`]"
+_GLUE = re.compile(rf"(?=.*(?:{_SEPARATOR}))(?:{_NESTED_BREAK}|{_GLUE_CHARACTERS})*", re.DOTALL)
 _PROPERTY_NAME = re.compile(rf"{_LETTER}++[\"'](?P<colon>:|\Z)")
 _QUOTES = ('"', "'", "`")
 _NUMBER = re.compile("[0-9eE+]{16}")
@@ -74,6 +78,7 @@ class PrivateKeyTail:
 
     def __init__(self, *, continued: bool = False) -> None:
         self.has_body = continued
+        self.has_one_line_header = False  # 값에 본문이 섞였을 수 있다
         self.is_complete = False  # 닫는 줄이나 `=` 채움을 봐서 본문이 더 없다
         self._in_header = False
         self._in_letters = continued
@@ -98,7 +103,7 @@ class PrivateKeyTail:
             seen = text[pos : pos + WINDOW]
             known = final or len(seen) == WINDOW
             blanks = _BLANKS.match(seen).end()
-            if "\n" in seen[:blanks] or "\r" in seen[:blanks]:
+            if _LINE_BREAK.search(seen, 0, blanks):
                 self._is_opening_line = False
             if _FULL_BLANKS.match(seen):
                 pos += blanks
@@ -118,6 +123,7 @@ class PrivateKeyTail:
                 if header and (not self._is_opening_line or header[1].lower() in _ONE_LINE_HEADERS):
                     pos += blanks + header.end()
                     self._in_header = True
+                    self.has_one_line_header |= self._is_opening_line
                     continue
                 if not known and _HEADER_SO_FAR.fullmatch(after):
                     return pos, False

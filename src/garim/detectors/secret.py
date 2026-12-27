@@ -74,7 +74,8 @@ class SecretDetector:
 
     def match(self, w: Window, policy: Policy) -> Answer:
         if isinstance(w.prev_tail, private_key.PrivateKeyTail) and not w.prev_tail.is_complete:
-            continued = private_key.match_continued(w, has_body=w.prev_tail.has_body)
+            has_body = w.prev_tail.has_body or w.prev_tail.has_one_line_header
+            continued = private_key.match_continued(w, has_body=has_body)
             if continued is WAIT:
                 return WAIT
             if continued is not NO:
