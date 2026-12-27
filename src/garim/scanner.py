@@ -2,10 +2,21 @@
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from garim.chars import Normalizer
 from garim.detectors import DETECTORS
-from garim.detectors.base import LEFT_CONTEXT, NO, WAIT, WINDOW, Hit, Open, Undecided, Window
+from garim.detectors.base import (
+    LEFT_CONTEXT,
+    NO,
+    WAIT,
+    WINDOW,
+    Detector,
+    Hit,
+    Open,
+    Undecided,
+    Window,
+)
 from garim.model import Finding, Kind, Masked, Policy, StreamClosed
 from garim.render import render
 
@@ -24,8 +35,8 @@ class StreamMasker:
 
     def __init__(self, policy: Policy = Policy()) -> None:
         self._policy = policy
-        self._detectors = tuple(d for d in DETECTORS if d.kind in policy.kinds)
-        self._starts = _any_of(frozenset().union(*(d.first for d in self._detectors)))
+        detectors = tuple(d for d in DETECTORS if d.kind in policy.kinds)
+        self._detectors, self._starts = _index_by_first(detectors)
         self._normalizer = Normalizer()
         self._left = ""  # 붙잡은 글자 바로 앞의 원문. 글자 바꾸기가 끝난 상태
         self._held = ""  # 아직 내보내지 않은 원문
@@ -138,10 +149,7 @@ class StreamMasker:
             prev_rule=self._prev_rule,
             prev_gap=None if self._prev_kind is None else base + pos - self._prev_end,
         )
-        first = text[pos]
-        for detector in self._detectors:
-            if first not in detector.first:
-                continue
+        for detector in self._detectors[text[pos]]:
             answer = detector.match(window, self._policy)
             if answer is WAIT:
                 return None, WAIT
@@ -174,7 +182,12 @@ def scan(text: str, policy: Policy = Policy()) -> tuple[Finding, ...]:
     return mask(text, policy).findings
 
 
-def _any_of(characters: frozenset[str]) -> re.Pattern[str]:
-    if not characters:
-        return re.compile(r"(?!)")
-    return re.compile(f"[{re.escape(''.join(sorted(characters)))}]")
+@lru_cache
+def _index_by_first(
+    detectors: tuple[Detector, ...],
+) -> tuple[dict[str, tuple[Detector, ...]], re.Pattern[str]]:
+    """첫 글자마다 물어볼 검출기와, 그런 첫 글자를 찾는 정규식."""
+    characters = sorted(frozenset().union(*(d.first for d in detectors)))
+    by_first = {ch: tuple(d for d in detectors if ch in d.first) for ch in characters}
+    starts = f"[{re.escape(''.join(characters))}]" if characters else r"(?!)"
+    return by_first, re.compile(starts)
