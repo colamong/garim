@@ -13,6 +13,17 @@ LEFT_CONTEXT = 32
 WINDOW = 64
 
 
+class Tail(Protocol):
+    """접두 확정 뒤에 이어지는 글자를 건너뛴다."""
+
+    def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
+        """건너뛴 위치와 값이 끝났는지를 돌려준다.
+
+        더 봐야 알 수 있으면 64자보다 적게 남기고 멈춘다.
+        """
+        ...
+
+
 class Window(NamedTuple):
     """검출기가 볼 수 있는 전부. 글자 바꾸기가 끝난 상태다."""
 
@@ -20,7 +31,7 @@ class Window(NamedTuple):
     text: str
     at_end: bool
     prev_kind: Kind | None
-    prev_rule: str | None
+    prev_tail: Tail | None
     prev_gap: int | None
 
 
@@ -31,17 +42,6 @@ class Undecided(Enum):
 
 NO = Undecided.NO
 WAIT = Undecided.WAIT
-
-
-class Tail(Protocol):
-    """접두 확정 뒤에 이어지는 글자를 건너뛴다."""
-
-    def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
-        """건너뛴 위치와 값이 끝났는지를 돌려준다.
-
-        더 봐야 알 수 있으면 64자보다 적게 남기고 멈춘다.
-        """
-        ...
 
 
 class CharacterTail:

@@ -1,17 +1,16 @@
 """PEM 개인 키. 여는 줄부터 닫는 줄까지를 저장하지 않고 버린다.
 
-닫는 줄이 없으면 본문의 구조로 끝을 정한다. PEM 본문은 줄 길이가 같고 마지막 줄만 짧거나
-`=`로 끝난다(RFC 7468). 그 뒤에 닫는 줄이 오지 않으면 거기까지를 값으로 본다. 본문이
-남는 것과 뒤의 글이 사라지는 것 중 하나를 골라야 하면 뒤의 글을 버린다.
+닫는 줄 없이 끝나는 자리는 셋이다. 키의 줄 모양이 아닌 줄, `=` 채움 뒤에 온 닫는 줄이 아닌
+글자, 텍스트의 끝. 줄 모양은 창 안에서만 보고 정한다. 영문 한 낱말만 있는 줄은 본문의 짧은
+줄과 구별할 수 없어 본문으로 본다. 본문이 남는 것보다 뒤의 글이 사라지는 쪽을 고른다.
 """
 
 import re
 import string
 
-from garim.chars import FILLER
+from garim.chars import ESCAPED_PLUS, FILLER, UNICODE_ESCAPE_START
 from garim.detectors.base import NO, WAIT, WINDOW, Shape, Undecided, Window, full, prefix
 
-NAME = "private_key"
 BODY_CHARACTERS = frozenset(string.ascii_letters + string.digits + "+/" + FILLER)
 
 _KEY_TYPES = ("RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED ")
@@ -25,139 +24,136 @@ def marker(word: str) -> Shape:
 _END = re.compile(full(marker("END")))
 _END_PREFIX = re.compile(prefix(marker("END")))
 
-# JSON에서 `/`를 `\/`로 적기도 한다.
-_LETTER = rf"(?:[0-9A-Za-z+/]|{FILLER}/)"
-_LETTERS = re.compile(f"{_LETTER}*+")
-_LETTERS_SO_FAR = re.compile(f"{_LETTER}*+{FILLER}?")
-_PADDING = re.compile("=*+")
-_HEADER_VALUE = re.compile(rf'(?:[^\r\n"{FILLER}]|{FILLER}[^\r\n])*+')
+# JSON에서는 `/`를 `\/`로, `+`와 `=`를 `\u002B`와 `\u003d`로 적기도 한다.
+_LETTER = rf"(?:[0-9A-Za-z+/]|{FILLER}/|{UNICODE_ESCAPE_START}[/{ESCAPED_PLUS}])"
+_PADDING = rf"(?:=|{UNICODE_ESCAPE_START}=)"
+_UNFINISHED_ESCAPE = f"{FILLER}{{1,5}}"
+_FIRST_LETTER = re.compile(_LETTER)
+_LETTERS = re.compile(rf"(?:[0-9A-Za-z+/]++|{_LETTER})*+")
+_LETTERS_SO_FAR = re.compile(f"{_LETTER}*+(?:{_UNFINISHED_ESCAPE})?")
+_PADDINGS = re.compile(f"{_PADDING}*+")
+
+# 이만큼 이어진 글자는 뒤에 무엇이 와도 본문으로 본다. 더 짧으면 줄이 거기서 끝나야 한다.
+_LONG = rf"{_LETTER}{{16}}"
+_SPACES = rf"(?: |{FILLER}?\t)*+"
+_LINE = re.compile(rf"{_LETTER}++{_PADDING}*+{_SPACES}(?:{FILLER}?[\r\n\"'`]|-----END)")
+_LINE_SO_FAR = re.compile(
+    rf"{_LETTER}*+{_PADDING}*+{_SPACES}(?:{_UNFINISHED_ESCAPE}|-----(?:EN?)?|-{{1,4}})?"
+)
+_LONG_LINE = re.compile(_LONG)
+
+# `Proc-Type: 4,ENCRYPTED`. 본문보다 앞에만 온다.
+_HEADER = re.compile("[0-9A-Za-z-]{1,40}:")
+_HEADER_SO_FAR = re.compile("[0-9A-Za-z-]{1,40}")
+_HEADER_VALUE = re.compile(rf'(?:[^\r\n"{FILLER}-]|{FILLER}[^\r\n]|-(?!----|-{{0,3}}\Z))*+')
+_HEADER_VALUE_STOPS = re.compile(f"{FILLER}|-{{0,4}}")
 
 # 빈칸은 이만큼씩 버린다. 더 붙잡으면 닫는 줄까지 64자를 넘는다.
 _MAX_BLANKS = 12
-_BLANKS = re.compile(rf"(?:{FILLER}?[\r\n\t]| ){{0,{_MAX_BLANKS}}}+")
-_FULL_BLANKS = re.compile(rf"(?:{FILLER}?[\r\n\t]| ){{{_MAX_BLANKS}}}")
+_BLANK = rf"(?:{FILLER}?[\r\n\t]| )"
+_BLANKS = re.compile(f"{_BLANK}{{0,{_MAX_BLANKS}}}+")
+_FULL_BLANKS = re.compile(f"{_BLANK}{{{_MAX_BLANKS}}}")
 
-# 글이 이만큼 띄어쓰기 없이 이어지는 일은 드물어 본문으로 본다.
-_LONG_RUN = re.compile(f"{_LETTER}{{32}}")
-
-# 줄마다 붙은 시각처럼 본문 사이에 낀 글자가 이만큼을 넘지 않으면 이어진 본문으로 본다.
-_MAX_GAP = 64
-# 소스 코드의 `" +` 줄바꿈 `"`이나 인용문의 `> `처럼 기호만 끼면 짧은 마지막 줄까지 본다.
+# 로그처럼 줄마다 다른 글이 낀 본문은 긴 줄만 이어서 본다. 머리말 두 줄을 넘길 수 있는 거리다.
+_MAX_GAP = 256
+# 소스 코드의 `" +` 줄바꿈 `"`이나 인용문의 `> `처럼 기호와 줄바꿈만 끼면 짧은 줄도 본다.
 _MAX_GLUE = 24
-_GLUE_CHARACTER = r"[\0-/:-@\[-`{-\x7f]"
-_GLUE = re.compile(_GLUE_CHARACTER + "+")
-_LAST_LINE = re.compile(
-    rf"{_LETTER}+(?:={{1,2}}(?![0-9A-Za-z+/=])|{_GLUE_CHARACTER}{{0,20}}?-----END)"
-)
-_LAST_LINE_SO_FAR = re.compile(rf"{_LETTER}+(?:{FILLER}|{_GLUE_CHARACTER}{{0,25}}E?N?)")
-
-
-def match_continued(w: Window) -> int | Undecided:
-    """바로 앞에서 끊긴 본문이 이어지면 첫 글자의 길이를 돌려준다."""
-    if w.prev_gap > _MAX_GAP:
-        return NO
-    first = 2 if w.text[0] == FILLER else 1
-    if _LONG_RUN.match(w.text):
-        return first
-    may_grow = not w.at_end and len(w.text) < WINDOW
-    if may_grow and _LETTERS_SO_FAR.fullmatch(w.text):
-        return WAIT
-    if w.prev_gap > _MAX_GLUE or not _GLUE.fullmatch(w.left[len(w.left) - w.prev_gap :]):
-        return NO
-    if may_grow and _LAST_LINE_SO_FAR.fullmatch(w.text):
-        return WAIT
-    return first if _LAST_LINE.match(w.text) else NO
+_GLUE_CHARACTERS = r"[\0 \t\r\n\"'`,.;+*/|>#\\-]"
+_GLUE = re.compile(rf"(?=.*[\r\n]){_GLUE_CHARACTERS}*", re.DOTALL)
+_PROPERTY_NAME = re.compile(rf"{_LETTER}++[\"'](?P<colon>:|\Z)")
+_QUOTES = ('"', "'", "`")
+_NUMBER = re.compile("[0-9eE+]{16}")
 
 
 class PrivateKeyTail:
-    """머리말, 본문, 닫는 줄을 차례로 건너뛴다. 줄 길이만 기억하고 글자는 남기지 않는다."""
+    """머리말, 본문, 닫는 줄을 차례로 건너뛴다. 글자는 남기지 않는다."""
 
-    def __init__(self, continued: int = 0) -> None:
-        self._in_line = continued > 0
+    def __init__(self, *, continued: bool = False) -> None:
+        self.is_complete = False  # 닫는 줄이나 `=` 채움을 봐서 본문이 더 없다
         self._in_header = False
-        self._may_be_header = not continued
-        self._needs_proof = not continued  # 다음 글자가 본문이라는 근거가 있어야 한다
-        self._length = min(continued, 1)  # 지금 줄에서 지나온 글자 수
-        self._width = 0  # 지금까지 가장 긴 줄
-        self._is_opening = not continued  # 여는 줄에서 아직 줄이 바뀌지 않았다
-        self._after_padding = False
+        self._in_letters = self._has_body = continued
 
     def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
         while True:
             if self._in_header:
                 pos = _HEADER_VALUE.match(text, pos).end()
-                if len(text) - pos < 2 and not final and text[pos:] in ("", FILLER):
+                if not final and _HEADER_VALUE_STOPS.fullmatch(text, pos):
                     return pos, False
                 self._in_header = False
-            elif self._in_line:
-                pos, waiting = self._skip_line(text, pos, final)
-                if waiting:
-                    return pos, final
-                if self._in_line or self._in_header:
-                    continue
-            pos, ended = self._skip_blanks(text, pos, final)
-            if ended is None:
-                return pos, final
-            if ended:
-                return pos, True
+            if self._in_letters:
+                pos = _LETTERS.match(text, pos).end()
+                if not final and _LETTERS_SO_FAR.fullmatch(text, pos):
+                    return pos, False
+                self._in_letters = False
+                self.is_complete = _PADDINGS.match(text, pos).end() > pos
+            if self.is_complete:
+                pos = _PADDINGS.match(text, pos).end()
 
-    def _skip_line(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
-        """줄의 남은 글자를 건너뛴 위치와, 더 기다려야 하는지를 돌려준다."""
-        end = _LETTERS.match(text, pos).end()
-        self._length += end - pos - text.count(FILLER, pos, end)
-        after = text[end : end + 2]
-        if not after or (len(after) == 1 and after in (FILLER, "-") and not final):
-            return end, True
-        if self._may_be_header and after[0] == ":":
-            self._in_line, self._in_header, self._length = False, True, 0
-        elif self._may_be_header and after[0] == "-" and after[1:].isalnum():
-            return end + 1, False  # `Proc-Type`의 하이픈
-        elif after[0] == "=":
-            end = _PADDING.match(text, end).end()
-            self._end_line(is_last=True)
-            self._after_padding = True
-        else:
-            self._in_line = False
-        return end, False
-
-    def _end_line(self, is_last: bool) -> None:
-        self._in_line = self._may_be_header = False
-        self._needs_proof = is_last or self._length < self._width
-        self._width = 0 if self._needs_proof else self._length
-        self._length = 0
-
-    def _skip_blanks(self, text: str, pos: int, final: bool) -> tuple[int, bool | None]:
-        """빈칸 뒤에 키가 이어지면 그 앞까지 건너뛴다. 끝났는지 모르면 `None`이다."""
-        while True:
-            if self._after_padding:
-                pos = _PADDING.match(text, pos).end()
             seen = text[pos : pos + WINDOW]
             known = final or len(seen) == WINDOW
             blanks = _BLANKS.match(seen).end()
-            if "\n" in seen[:blanks] or "\r" in seen[:blanks]:
-                self._start_line()
             if _FULL_BLANKS.match(seen):
                 pos += blanks
-                self._after_padding = False
                 continue
             after = seen[blanks:]
             if closing := _END.match(after):
+                self.is_complete = True
                 return pos + blanks + closing.end(), True
-            if not known and (after == FILLER or _END_PREFIX.fullmatch(after)):
-                return pos, None
-            if self._needs_proof:
-                if not _LONG_RUN.match(after):
-                    undecided = not known and _LETTERS_SO_FAR.fullmatch(after)
-                    return pos, None if undecided else True
-                self._needs_proof = False
-            elif not _LETTERS.match(after).end():
+            if not known and (
+                _END_PREFIX.fullmatch(after) or re.fullmatch(_UNFINISHED_ESCAPE, after)
+            ):
+                return pos, False
+            if self.is_complete:
                 return pos, True
-            self._in_line, self._after_padding = True, False
-            return pos + blanks, False
+            if not self._has_body and not _LONG_LINE.match(after):
+                if header := _HEADER.match(after):
+                    pos += blanks + header.end()
+                    self._in_header = True
+                    continue
+                if not known and _HEADER_SO_FAR.fullmatch(after):
+                    return pos, False
+            is_line = _is_line(after, known)
+            if is_line is WAIT:
+                return pos, False
+            if is_line is NO:
+                return pos, True
+            pos += blanks
+            self._in_letters = self._has_body = True
 
-    def _start_line(self) -> None:
-        """줄이 바뀌었다. 같은 줄바꿈을 두 번 봐도 결과가 같다."""
-        if self._is_opening:
-            self._is_opening = self._needs_proof = False
-        if self._length:
-            self._end_line(is_last=False)
+
+def _is_line(text: str, known: bool) -> bool | Undecided:
+    """`text`가 본문의 줄로 시작하는가. `known`이면 기다리지 않는다."""
+    if _LONG_LINE.match(text) or _LINE.match(text):
+        return True
+    if not _LINE_SO_FAR.fullmatch(text):
+        return NO
+    if not known:
+        return WAIT
+    return True if _FIRST_LETTER.match(text) else NO
+
+
+def match_continued(w: Window) -> int | Undecided:
+    """바로 앞에서 끊긴 본문이 이어지면 첫 글자의 길이를 돌려준다."""
+    is_inside_escape = w.left.endswith(FILLER) and w.text[0] in (FILLER, "/")
+    if w.prev_gap > _MAX_GAP or is_inside_escape:
+        return NO
+    is_full = len(w.text) == WINDOW
+    known = w.at_end or is_full
+    is_all_letters = _LETTERS_SO_FAR.fullmatch(w.text) is not None
+    first = _FIRST_LETTER.match(w.text)
+    # JSON에서 따옴표 밖의 숫자, `true`, `null`은 가리면 안 된다.
+    is_quoted = w.left.endswith(_QUOTES)
+    if _LONG_LINE.match(w.text) or (is_full and is_all_letters):
+        return first.end() if is_quoted or not _NUMBER.match(w.text) else NO
+    if not known and is_all_letters:
+        return WAIT
+    glue = w.left[len(w.left) - w.prev_gap :] if w.prev_gap <= _MAX_GLUE else ""
+    if not _GLUE.fullmatch(glue) or ('"' in glue and not is_quoted):
+        return NO
+    if name := _PROPERTY_NAME.match(w.text):
+        if name["colon"]:
+            return NO
+        if not known:
+            return WAIT
+    is_line = _is_line(w.text, known)
+    return first.end() if is_line is True else is_line

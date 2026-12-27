@@ -14,7 +14,20 @@ WORDS = [
     *["는 카드", " 카드 게임", " 카드뉴스", " 계좌 이체"],
     *["여권 ", "Passport: ", "면허증 ", "번 계좌로 ", "로 송금", " 신한은행 ", " (체크카드) "],
     *["은 여권번호 ", " PASSPORT", " 계좌이체 ", "(계좌", "\\n", "\\\\n", "\\t"],
-    *["\\", '\\"', "\\/", "\\b", "\\u", "\\u0", "\\uc8fc", "\\u003"],
+    *[
+        "\\",
+        '\\"',
+        "\\/",
+        "\\b",
+        "\\u",
+        "\\u0",
+        "\\uc8fc",
+        "\\u003",
+        "\\u002B",
+        "\\u002b",
+        "\\u003d",
+        "\\u002F",
+    ],
     *["전화 ", "입니다", "로 연락 주세요. ", "안녕하세요 ", "가", " 그리고 ", "。", "😀", "👩‍👩‍👧"],
     *[
         "hello ",
@@ -32,7 +45,7 @@ WORDS = [
     *["2026-12-26", "1588-0000", "٣", "²", "\u200b", "ᄌ\u116e"],
 ]
 PHONE_AREAS = ["010", "011", "019", "02", "031", "064", "070", "0507", "050", "012", "080"]
-PHONE_LEADS = ["", "", "", "(", "+82", "+82-", "+82 ", "+", "82"]
+PHONE_LEADS = ["", "", "", "(", "\\u002B82-", "+82", "+82-", "+82 ", "+", "82"]
 
 
 def _digits(rng: Random, count: int) -> str:
@@ -47,7 +60,7 @@ def _rrn(rng: Random) -> str:
 def _phone(rng: Random) -> str:
     lead = rng.choice(PHONE_LEADS)
     area = rng.choice(PHONE_AREAS)
-    if lead.startswith("+") and rng.random() < 0.8:
+    if lead.startswith(("+", "\\")) and rng.random() < 0.8:
         area = area[1:]
     middle = _digits(rng, rng.choice([3, 4, 4, 4, 5]))
     last = _digits(rng, rng.choice([4, 4, 4, 4, 3, 5]))
@@ -140,7 +153,9 @@ def _secret(rng: Random) -> str:
 
 
 def _email(rng: Random) -> str:
-    local = rng.choice(["user", "a.b+c", "git", "digit", "x-1", "010-0000-0000", "u" * 30])
+    local = rng.choice(
+        ["user", "a.b+c", "git", "digit", "x-1", "user\\u002btag", "010-0000-0000", "u" * 30]
+    )
     host = rng.choice(["example", "mail.example", "sub-1.example", "localhost", "1.2", "a..b"])
     if rng.random() < 0.3:
         host = rng.choice(["1.2.3-rc", "v10.0.1", "2x", "1.5x", "22x", "1.2.a"])

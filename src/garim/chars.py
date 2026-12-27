@@ -22,6 +22,10 @@ _ESCAPE = re.compile(r"\\(?:u[0-9A-Fa-f]{0,4}|[\"\\/bfnrt])?")
 _UNICODE_ESCAPE_LENGTH = 6
 # 이스케이프를 이루는 글자 자리를 채운다. 어떤 값에도 들어가지 않는 글자다.
 FILLER = "\0"
+UNICODE_ESCAPE_START = FILLER * (_UNICODE_ESCAPE_LENGTH - 1)
+# `\u002B`의 마지막 글자. `+`로 바꾸면 거기서 시작하는 전화번호가 이스케이프를 자른다.
+ESCAPED_PLUS = "\1"
+_UNICODE_ESCAPED_LETTERS = {"002b": ESCAPED_PLUS, "002f": "/", "003d": "="}
 _ESCAPED_LETTERS = {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\", "/": "/"}
 
 
@@ -29,7 +33,8 @@ class Normalizer:
     """전각 영문·숫자, 하이픈류, 줄바꿈 없는 공백을 ASCII로 바꾼다. 길이는 그대로다.
 
     JSON 이스케이프(`\\n`, `\\u0041`)는 값에 들어갈 수 없는 글자로 바꾼다. 그래서 어느 항목도
-    이스케이프의 일부만 가리지 못한다. 앞부분만 와도 같은 글자로 바뀌므로 기다리지 않는다.
+    이스케이프의 일부만 가리지 못한다. 값 중간에 올 수 있는 `+`, `/`, `=`는 마지막 글자에
+    남긴다. 앞부분만 와도 같은 글자로 바뀌므로 기다리지 않는다.
     """
 
     def __init__(self) -> None:
@@ -59,6 +64,8 @@ def _unfinished_escape(text: str) -> str:
 
 def _hide_escape(escape: re.Match[str]) -> str:
     text = escape.group()
+    if len(text) == _UNICODE_ESCAPE_LENGTH:
+        return UNICODE_ESCAPE_START + _UNICODE_ESCAPED_LETTERS.get(text[2:].lower(), FILLER)
     if len(text) != 2:
         return FILLER * len(text)
     return FILLER + _ESCAPED_LETTERS.get(text[1], FILLER)

@@ -76,12 +76,57 @@ def test_blanks_inside_the_body():
 
 
 @pytest.mark.parametrize("line_break", ["\n", r"\n"])
-@pytest.mark.parametrize("after", ["StatusOK", "NEXT", "이제 됐나요?", "- 목록", "", "a=1"])
-def test_text_after_the_last_line_survives_without_the_closing_line(line_break, after):
-    for padding in ("=", ""):
-        lines = [marker("BEGIN"), *body_lines(Random(4), padding=padding)]
-        rest = f"{line_break}{after}{line_break}NEXT"
-        check(line_break.join(lines) + rest, LABEL + rest)
+@pytest.mark.parametrize(
+    "after", ["This is an example", "OK.", "이제 됐나요?", "- 목록", "a=1", "{}", "x: 1"]
+)
+@pytest.mark.parametrize("padding", ["", "="])
+def test_ordinary_line_ends_a_body_without_the_closing_line(line_break, after, padding):
+    lines = [marker("BEGIN"), *body_lines(Random(4), padding=padding)]
+    rest = f"{line_break}{after}{line_break}NEXT"
+
+    check(line_break.join(lines) + rest, LABEL + rest)
+
+
+@pytest.mark.parametrize("line_break", ["\n", r"\n"])
+def test_padding_ends_a_body_without_the_closing_line(line_break):
+    rest = line_break.join(["", "", "StatusOK", "a" * 64])
+
+    check(line_break.join([marker("BEGIN"), *body_lines(Random(4))]) + rest, LABEL + rest)
+
+
+def test_one_word_lines_are_a_body_until_an_ordinary_line():
+    """본문의 짧은 줄과 구별할 수 없다. 새는 것보다 낫다."""
+    check(f"{marker('BEGIN')}\naB3xyz\n" + "STATUS\n" * 100 + "후속", f"{LABEL}\n후속")
+
+
+@pytest.mark.parametrize("line_break", ["\n", r"\n", "\r\n", " "])
+def test_short_lines_anywhere_in_the_body(line_break):
+    lines = ["A" * 64, "B" * 8, "C" * 8, "E" * 64, "F" * 3, "D" * 8 + "="]
+    if line_break == " ":  # 한 줄에서는 짧은 낱말이 끼면 보통 글로 본다
+        lines = ["A" * 64, "E" * 64, "D" * 8 + "="]
+    text = line_break.join([marker("BEGIN"), *lines, marker("END"), "끝"])
+
+    check(text, f"{LABEL}{line_break}끝")
+
+
+def test_lines_of_any_length_with_a_closing_line():
+    rng = Random(12)
+    for _ in range(300):
+        lines = ["".join(rng.choices(BASE64, k=rng.randint(1, 80))) for _ in range(8)]
+        line_break = rng.choice(["\n", r"\n", "\r\n", "\n\n    "])
+        text = line_break.join([marker("BEGIN"), *lines, marker("END"), "끝"])
+        assert stream(random_splits(text, rng)) == f"{LABEL}{line_break}끝"
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [('    "', '\\n" +\n'), ("    '", "\\n'\n"), ("> ", "\n"), ('  "', '",\n')],
+)
+def test_short_lines_in_a_wrapped_body(before, after):
+    lines = [marker("BEGIN"), "A" * 64, "B" * 8, "C" * 8, "D" * 8, marker("END")]
+    masked = mask("".join(before + line + after for line in lines)).text
+
+    assert not re.search("AA|BB|CC|DD", masked)
 
 
 def test_short_body_from_the_review():
@@ -119,23 +164,57 @@ def test_block_right_after_a_letter():
 
 
 def test_long_lines_do_not_leak_from_a_log():
-    lines = [marker("BEGIN"), *body_lines(Random(11))]
+    lines = [marker("BEGIN"), *HEADERS[:2], *body_lines(Random(11))]
     text = "".join(f"2026-12-28 09:00:00.000 INFO [worker-1] {line}\n" for line in lines)
 
     masked = mask(text).text
     assert stream(list(text)) == masked
-    assert not any(line in masked for line in lines[:-1])
+    assert not any(line in masked for line in lines[3:-1])
 
 
-def test_value_ends_with_the_json_string():
-    arguments = json.dumps({"a": f"{marker('BEGIN')}\nabcd", "b" * 40: "ok"})
+@pytest.mark.parametrize("indent", [None, 2])
+@pytest.mark.parametrize("body", ["\nabcd", "", "\n" + "aB3x" * 16])
+@pytest.mark.parametrize(
+    "after",
+    [int("8" * 32), 12, True, False, None, 1.5, 1e300, -1, "ok", {"kid": 7, "alg": "RS256"}],
+)
+def test_values_after_a_broken_key_in_json(body, after, indent):
+    for value in ([marker("BEGIN") + body, after], {"a": marker("BEGIN") + body, "b": after}):
+        arguments = json.dumps(value, indent=indent)
+        masked = mask(arguments, SECRET_ONLY).text
+        first, second = json.loads(masked).values() if "a" in value else json.loads(masked)
+        assert first == LABEL
+        assert second == after or (second == LABEL and after == "ok")
+        assert stream(list(arguments), SECRET_ONLY) == masked
 
-    check(
-        arguments,
-        json.dumps({"a": LABEL, "b" * 40: "ok"}, ensure_ascii=False).replace(
-            '"' + "b" * 40, f'"{LABEL}'
-        ),
-    )
+
+def test_continued_body_never_starts_inside_an_escape():
+    for line in [r"\u002F" * 40, r"3\u002B" * 40, r"\b\/" + "aB3x" * 8]:
+        text = f'{{"key": "{marker("BEGIN")}\\n가 x: 1, {line}"}}'
+
+        assert not re.search(r"\\u002B|\\u002F|aB3x", mask(text).text)
+        for chunks in two_splits(text):
+            json.loads(stream(chunks))
+
+
+def test_values_after_a_closed_key_are_left_alone():
+    block = "\n".join([marker("BEGIN"), *body_lines(Random(5)), marker("END")])
+    value = {"key": block, "f" * 40: "e" * 40, "list": ["a" * 40]}
+
+    check(json.dumps(value), json.dumps(value | {"key": LABEL}, ensure_ascii=False))
+
+
+@pytest.mark.parametrize("escape", [r"\u002B", r"\u002b"])
+def test_unicode_escapes_in_the_body(escape):
+    """System.Text.Json은 `+`를, Gson은 `=`를 이렇게 적는다."""
+    lines = ["+a+/" * 16, "/b++" * 16, "+/" * 8 + "=="]
+    block = "\n".join([marker("BEGIN"), *lines, marker("END")])
+    arguments = json.dumps({"key": block, "next": "ok"})
+    arguments = arguments.replace("+", escape).replace("=", r"\u003d").replace("/", r"\u002F")
+
+    check(arguments, json.dumps({"key": LABEL, "next": "ok"}, ensure_ascii=False))
+    for chunks in two_splits(arguments):
+        assert json.loads(stream(chunks))["key"] == LABEL
 
 
 def test_marker_mentioned_in_prose():

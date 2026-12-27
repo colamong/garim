@@ -33,6 +33,7 @@ _JWT_TAIL = CharacterTail(_URL_SAFE_CHARACTERS | {"."})
 
 _AWS = "aws"
 _JWT = "jwt"
+_PRIVATE_KEY = "private_key"
 _SHAPES: dict[str, Shape] = {
     _AWS: ["A", [["K", "I", "A"], ["S", "I", "A"], ["B", "I", "A"], ["C", "C", "A"]]]
     + ["[A-Z2-7]"] * 16,
@@ -59,12 +60,12 @@ _SHAPES: dict[str, Shape] = {
     ],
     # 첫 점이 64자 밖에 있을 수 있어 점을 기다리지 않는다.
     _JWT: [*"eyJ", *[URL_SAFE] * 20],
-    private_key.NAME: private_key.marker("BEGIN"),
+    _PRIVATE_KEY: private_key.marker("BEGIN"),
 }
 _FULL = re.compile("|".join(f"(?P<{name}>{full(shape)})" for name, shape in _SHAPES.items()))
 _PREFIX = re.compile("|".join(prefix(shape) for shape in _SHAPES.values()))
 _FIRST = frozenset("Aegsx-")
-_PRIVATE_KEY_RULE = f"secret.{private_key.NAME}"
+_PRIVATE_KEY_RULE = f"secret.{_PRIVATE_KEY}"
 
 
 class SecretDetector:
@@ -72,12 +73,12 @@ class SecretDetector:
     first = _FIRST | private_key.BODY_CHARACTERS
 
     def match(self, w: Window, policy: Policy) -> Answer:
-        if w.prev_rule == _PRIVATE_KEY_RULE:
+        if isinstance(w.prev_tail, private_key.PrivateKeyTail) and not w.prev_tail.is_complete:
             continued = private_key.match_continued(w)
             if continued is WAIT:
                 return WAIT
             if continued is not NO:
-                tail = private_key.PrivateKeyTail(continued)
+                tail = private_key.PrivateKeyTail(continued=True)
                 return Open(continued, SCORE, _PRIVATE_KEY_RULE, tail)
         # 개인 키의 여는 줄은 앞 글자와 붙어 있어도 여는 줄이다.
         if w.text[0] not in _FIRST or (w.text[0] != "-" and is_ascii_alnum(w.left[-1:])):
@@ -86,7 +87,7 @@ class SecretDetector:
         if found is None:
             return WAIT if not w.at_end and _PREFIX.fullmatch(w.text) else NO
         length, name = found.end(), found.lastgroup
-        if name == private_key.NAME:
+        if name == _PRIVATE_KEY:
             return Open(length, SCORE, _PRIVATE_KEY_RULE, private_key.PrivateKeyTail())
         if name != _AWS:
             return Open(length, SCORE, f"secret.{name}", _JWT_TAIL if name == _JWT else _TAIL)

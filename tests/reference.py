@@ -14,6 +14,7 @@ from garim.model import Finding, Kind, Policy
 HYPHENS = "‐‑‒–—―−－"
 SPACES = "\u00a0\u2007\u202f\u3000"
 
+ESCAPED_PLUS = "\0" * 5 + "\ue000"  # JSON에서 `\u002B`로 적은 `+`
 WORD_START = "(?<![0-9A-Za-z])"
 BEFORE = rf"{WORD_START}(?<![0-9][-.])"
 AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
@@ -33,7 +34,7 @@ PHONES = [
     (
         rule,
         re.compile(
-            rf"{BEFORE}(?:\(0(?:{area})\)|0(?:{area})\)|0(?:{area})|\+82{S}(?:{area}))"
+            rf"{BEFORE}(?:\(0(?:{area})\)|0(?:{area})\)|0(?:{area})|(?:\+|{ESCAPED_PLUS})82{S}(?:{area}))"
             rf"{S}{exchange}{S}\d{{4}}{AFTER}",
             re.ASCII,
         ),
@@ -67,7 +68,10 @@ SECRETS = {
     "secret.jwt": rf"eyJ{U}{{20,}}(?:\.{U}+)*",
 }
 SECRET_PATTERNS = {rule: re.compile(WORD_START + body, re.ASCII) for rule, body in SECRETS.items()}
-EMAIL = re.compile(r"([0-9A-Za-z][0-9A-Za-z._%+-]*)@([0-9A-Za-z][0-9A-Za-z-]*(?:\.[0-9A-Za-z-]+)+)")
+EMAIL = re.compile(
+    rf"([0-9A-Za-z](?:[0-9A-Za-z._%+-]|{ESCAPED_PLUS})*)"
+    r"@([0-9A-Za-z][0-9A-Za-z-]*(?:\.[0-9A-Za-z-]+)+)"
+)
 ACCOUNT = re.compile(rf"{BEFORE}\d(?:-?\d){{9,13}}{AFTER}", re.ASCII)
 ACCOUNT_WORDS = re.compile(
     "계좌|통장|입금|송금|이체|신한|농협|카카오뱅크|토스뱅크|케이뱅크|새마을|신협|우체국|수협"
@@ -144,7 +148,8 @@ def _plain_text(text: str) -> str:
         letter = text[pos + 1 : pos + 2]
         if letter == "u":
             hexes = re.match("[0-9A-Fa-f]{0,4}", text[pos + 2 :]).group()
-            plain += "\0" * (2 + len(hexes))
+            meaning = {"002b": ESCAPED_PLUS, "002f": "\0" * 5 + "/", "003d": "\0" * 5 + "="}
+            plain += meaning.get(hexes.lower(), "\0" * (2 + len(hexes)))
         elif letter and letter in '"\\/bfnrt':
             meaning = {"n": "\n", "r": "\r", "t": "\t", "b": "\0", "f": "\0"}
             plain += "\0" + meaning.get(letter, letter)
@@ -328,5 +333,5 @@ def has_long_email(text: str) -> bool:
 
 
 def has_private_key(text: str) -> bool:
-    """개인 키의 끝은 줄 길이를 세어 정한다. `test_private_key.py`에서 따로 확인한다."""
+    """개인 키의 끝은 줄 모양을 차례로 보고 정한다. `test_private_key.py`에서 따로 확인한다."""
     return "PRIVATE KEY-----" in _plain_text(text)

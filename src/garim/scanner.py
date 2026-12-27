@@ -14,6 +14,7 @@ from garim.detectors.base import (
     Detector,
     Hit,
     Open,
+    Tail,
     Undecided,
     Window,
 )
@@ -44,7 +45,7 @@ class StreamMasker:
         self._offset = 0  # 붙잡은 글자의 원문 위치
         self._open: _OpenValue | None = None
         self._prev_kind: Kind | None = None
-        self._prev_rule: str | None = None
+        self._prev_tail: Tail | None = None
         self._prev_end = 0
         self._closed = False
 
@@ -126,7 +127,7 @@ class StreamMasker:
                 findings.append(
                     Finding(kind, base + pos, base + pos_end, answer.score, answer.rule)
                 )
-                self._remember(findings[-1])
+                self._remember(findings[-1], None)
             pos = released = pos_end
 
         output.append(raw[released - shift : pos - shift])
@@ -146,7 +147,7 @@ class StreamMasker:
             text=text[pos:end],
             at_end=final and end >= len(text),
             prev_kind=self._prev_kind,
-            prev_rule=self._prev_rule,
+            prev_tail=self._prev_tail,
             prev_gap=None if self._prev_kind is None else base + pos - self._prev_end,
         )
         for detector in self._detectors[text[pos]]:
@@ -162,11 +163,11 @@ class StreamMasker:
         value = self._open
         self._open = None
         finding = Finding(value.kind, value.start, end, value.answer.score, value.answer.rule)
-        self._remember(finding)
+        self._remember(finding, value.answer.tail)
         return finding
 
-    def _remember(self, finding: Finding) -> None:
-        self._prev_kind, self._prev_rule = finding.kind, finding.rule
+    def _remember(self, finding: Finding, tail: Tail | None) -> None:
+        self._prev_kind, self._prev_tail = finding.kind, tail
         self._prev_end = finding.end
 
 

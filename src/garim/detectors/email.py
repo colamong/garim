@@ -6,6 +6,7 @@
 import re
 import string
 
+from garim.chars import ESCAPED_PLUS, FILLER, UNICODE_ESCAPE_START
 from garim.detectors.base import NO, WAIT, WINDOW, Answer, CharacterTail, Open, Window
 from garim.model import Kind, Policy
 
@@ -17,10 +18,11 @@ _TAIL = CharacterTail(frozenset(_ALNUM + "-."))
 # `git@host:org/repo`는 사람의 주소가 아니라 저장소 주소다.
 _REPOSITORY_USER = "git"
 
-_LOCAL = r"[0-9A-Za-z][0-9A-Za-z._%+-]*+"
+# System.Text.Json은 `+`를 `\u002B`로 적는다.
+_LOCAL = rf"[0-9A-Za-z](?:[0-9A-Za-z._%+-]++|{UNICODE_ESCAPE_START}{ESCAPED_PLUS})*+"
 _DOMAIN = r"[0-9A-Za-z][0-9A-Za-z-]*+(?:\.[0-9A-Za-z-]++)*"
 _CONFIRMED = re.compile(rf"{_LOCAL}@{_DOMAIN}?\.[A-Za-z]{{2}}")
-_UNFINISHED = re.compile(rf"{_LOCAL}(?:@(?:{_DOMAIN}\.?)?)?")
+_UNFINISHED = re.compile(rf"{_LOCAL}(?:{FILLER}{{1,5}}|@(?:{_DOMAIN}\.?)?)?")
 # `pkg@1.0.0-rc.beta`는 패키지 버전, `icon@2x.png`는 배율이 붙은 그림 파일이다.
 # 두 글자에서 확정하므로 확장자도 앞 두 글자만 본다(png, jpg·jpeg, webp, gif, svg).
 _NOT_A_DOMAIN = re.compile(r"@(?:v?[0-9]+\.[0-9]+\.[0-9]|[0-9](?:\.[0-9])?x\.(?:pn|jp|we|gi|sv))")
