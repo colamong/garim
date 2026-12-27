@@ -1,5 +1,5 @@
 {
-  "garim": "0.1.0",
+  "garim": "0.2.0",
   "cpu": "Apple M5 Pro",
   "python": "CPython 3.12.16",
   "platform": "Darwin arm64",
@@ -14,27 +14,29 @@
     "rrn",
     "card",
     "phone",
+    "driver_license",
+    "passport",
     "account",
     "private_ip"
   ],
   "inputs": {
     "typical": {
       "calls": 100000,
-      "p50_ms": 0.2282,
-      "p99_ms": 0.4741,
-      "max_ms": 4.9969
+      "p50_ms": 0.1992,
+      "p99_ms": 0.4196,
+      "max_ms": 1.8382
     },
     "alnum": {
       "calls": 100000,
-      "p50_ms": 1.0326,
-      "p99_ms": 1.3062,
-      "max_ms": 5.9758
+      "p50_ms": 1.0816,
+      "p99_ms": 1.1752,
+      "max_ms": 3.0263
     },
     "number_like": {
       "calls": 10000,
-      "p50_ms": 1.3639,
-      "p99_ms": 1.5157,
-      "max_ms": 2.5475
+      "p50_ms": 1.4699,
+      "p99_ms": 1.9457,
+      "max_ms": 2.9307
     }
   }
 }

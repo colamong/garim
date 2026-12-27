@@ -1,6 +1,6 @@
 {
   "split": "test",
-  "dataset_sha256": "df31a3f81305abb5f1549eaa82fffd9476f9ffcc2317c47ea085387bdbde9ce6",
+  "dataset_sha256": "64881c0fcca002f7e9ccd09d5a87c9e244063629412ce72d6f929b22f9bbd58b",
   "kinds": {
     "secret": {
       "precision": {
@@ -250,11 +250,11 @@
     "account": {
       "precision": {
         "success": 279,
-        "total": 308,
-        "value": 0.9058,
+        "total": 298,
+        "value": 0.9362,
         "ci95": [
-          0.868,
-          0.934
+          0.903,
+          0.959
         ]
       },
       "recall": {
@@ -267,12 +267,12 @@
         ]
       },
       "judged_recall": {
-        "success": 262,
+        "success": 264,
         "total": 270,
-        "value": 0.9704,
+        "value": 0.9778,
         "ci95": [
-          0.943,
-          0.985
+          0.952,
+          0.99
         ]
       },
       "extra_characters": 0,
@@ -546,11 +546,20 @@
     },
     "card/fake/invoice": {
       "success": 0,
-      "total": 100,
+      "total": 70,
       "value": 0.0,
       "ci95": [
         0.0,
-        0.037
+        0.052
+      ]
+    },
+    "card/fake/other_card": {
+      "success": 0,
+      "total": 30,
+      "value": 0.0,
+      "ci95": [
+        0.0,
+        0.114
       ]
     },
     "phone/gold/all": {
@@ -698,30 +707,30 @@
       ]
     },
     "account/gold/before": {
-      "success": 262,
+      "success": 264,
       "total": 270,
-      "value": 0.9704,
+      "value": 0.9778,
       "ci95": [
-        0.943,
-        0.985
+        0.952,
+        0.99
       ]
     },
     "account/gold/after": {
-      "success": 17,
+      "success": 15,
       "total": 30,
-      "value": 0.5667,
+      "value": 0.5,
       "ci95": [
-        0.392,
-        0.726
+        0.332,
+        0.668
       ]
     },
     "account/fake/bank_shaped": {
-      "success": 15,
+      "success": 4,
       "total": 15,
-      "value": 1.0,
+      "value": 0.2667,
       "ci95": [
-        0.796,
-        1.0
+        0.109,
+        0.52
       ]
     },
     "account/fake/amount": {
@@ -770,12 +779,12 @@
       ]
     },
     "account/fake/unnamed_transaction": {
-      "success": 14,
+      "success": 15,
       "total": 15,
-      "value": 0.9333,
+      "value": 1.0,
       "ci95": [
-        0.702,
-        0.988
+        0.796,
+        1.0
       ]
     },
     "private_ip/gold/all": {

@@ -86,11 +86,13 @@ def test_group_sizes(split):
         **dict.fromkeys(["date", "approval", "customer", "transaction"], 57),
         **{"amount": 42, "bank_shaped": 15, "unnamed_transaction": 15},
     }
+    assert groups(split, "card/fake/") == {
+        **{"bad_luhn": 100, "order": 100, "invoice": 70, "other_card": 30},
+    }
     expected = {
         "secret": ["commit", "uuid", "file_hash", "css_name", "short_base64"],
         "email": ["mention", "package", "asset", "git", "dotless_host"],
         "rrn": ["barcode", "order", "invoice", "date_version", "customer", "bad_card"],
-        "card": ["bad_luhn", "order", "invoice"],
         "phone": ["service", "date", "version", "short"],
         "driver_license": ["order", "invoice", "date_version"],
         "passport": ["product", "serial", "booking"],
