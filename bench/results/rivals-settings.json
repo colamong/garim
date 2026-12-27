@@ -1,0 +1,40 @@
+{
+  "ko-pii": {
+    "version": "1.32.0",
+    "chosen": "PARANOID",
+    "f1": {
+      "PARANOID": 0.8523,
+      "STRICT": 0.8523,
+      "BALANCED": 0.3809,
+      "PERMISSIVE": 0.0582
+    }
+  },
+  "presidio": {
+    "version": "2.2.366",
+    "chosen": "threshold=0.0,leniency=2",
+    "f1": {
+      "threshold=0.0,leniency=0": 0.4482,
+      "threshold=0.0,leniency=1": 0.7926,
+      "threshold=0.0,leniency=2": 0.7938,
+      "threshold=0.0,leniency=3": 0.7938,
+      "threshold=0.3,leniency=0": 0.4482,
+      "threshold=0.3,leniency=1": 0.7926,
+      "threshold=0.3,leniency=2": 0.7938,
+      "threshold=0.3,leniency=3": 0.7938,
+      "threshold=0.5,leniency=0": 0.6526,
+      "threshold=0.5,leniency=1": 0.6526,
+      "threshold=0.5,leniency=2": 0.6526,
+      "threshold=0.5,leniency=3": 0.6526
+    }
+  },
+  "pyveil": {
+    "version": "0.4.0",
+    "chosen": "LOW,relaxed",
+    "f1": {
+      "LOW,strict": 0.5744,
+      "LOW,relaxed": 0.8593,
+      "HIGH,strict": 0.5744,
+      "HIGH,relaxed": 0.8593
+    }
+  }
+}
