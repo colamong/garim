@@ -158,6 +158,29 @@ def test_body_does_not_leak_when_every_line_is_wrapped(before, after):
     assert not re.search("[0-9A-Za-z]", left.replace("\\n", ""))
 
 
+@pytest.mark.parametrize("separator", ['", "', '","', "', '", "','", '" + "'])
+@pytest.mark.parametrize("last", ["gGcGvCVv", "DTzms=", r"DTzms\u003d"])
+def test_body_does_not_leak_from_a_list_on_one_line(separator, last):
+    lines = [marker("BEGIN", "OPENSSH "), "aB3x" * 17, last, marker("END", "OPENSSH ")]
+
+    text = f"[{separator[0]}{separator.join(lines)}{separator[-1]}]"
+
+    assert mask(text).text.count(LABEL) == 3
+    assert last.removesuffix("=").removesuffix(r"\u003d") not in mask(text).text
+    assert stream(list(text)) == mask(text).text
+
+
+@pytest.mark.parametrize("value", ["then a long paragraph. Second sentence.", "끝"])
+def test_words_before_a_colon_on_the_line_of_the_marker_are_no_header(value):
+    check(f"see {marker('BEGIN')} marker: {value}", f"see {LABEL} marker: {value}")
+
+
+def test_encrypted_key_on_one_line():
+    lines = [marker("BEGIN", "RSA "), *HEADERS[:2], *body_lines(Random(3)), marker("END", "RSA ")]
+
+    check(" ".join(lines) + "\n끝", f"{LABEL}\n끝")
+
+
 def test_block_right_after_a_letter():
     lines = [marker("BEGIN"), *body_lines(Random(10)), marker("END")]
 

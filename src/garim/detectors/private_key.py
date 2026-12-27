@@ -43,8 +43,10 @@ _LINE_SO_FAR = re.compile(
 _LONG_LINE = re.compile(_LONG)
 
 # `Proc-Type: 4,ENCRYPTED`. 본문보다 앞에만 온다.
-_HEADER = re.compile("[0-9A-Za-z-]{1,40}:")
+_HEADER = re.compile("([0-9A-Za-z-]{1,40}):")
 _HEADER_SO_FAR = re.compile("[0-9A-Za-z-]{1,40}")
+# 여는 줄과 같은 줄에서는 이 이름만 머리말로 본다. `표식 marker: 설명`이 지워지지 않게 한다.
+_ONE_LINE_HEADERS = ("Proc-Type", "DEK-Info")
 _HEADER_VALUE = re.compile(rf'(?:[^\r\n"{FILLER}-]|{FILLER}[^\r\n]|-(?!----|-{{0,3}}\Z))*+')
 _HEADER_VALUE_STOPS = re.compile(f"{FILLER}|-{{0,4}}")
 
@@ -56,10 +58,11 @@ _FULL_BLANKS = re.compile(f"{_BLANK}{{{_MAX_BLANKS}}}")
 
 # 로그처럼 줄마다 다른 글이 낀 본문은 긴 줄만 이어서 본다. 머리말 두 줄을 넘길 수 있는 거리다.
 _MAX_GAP = 256
-# 소스 코드의 `" +` 줄바꿈 `"`이나 인용문의 `> `처럼 기호와 줄바꿈만 끼면 짧은 줄도 본다.
+# 소스 코드의 `" +` 줄바꿈 `"`, 목록의 `", "`, 인용문의 `> `처럼 기호만 끼면 짧은 줄도 본다.
 _MAX_GLUE = 24
 _GLUE_CHARACTERS = r"[\0 \t\r\n\"'`,.;+*/|>#\\-]"
-_GLUE = re.compile(rf"(?=.*[\r\n]){_GLUE_CHARACTERS}*", re.DOTALL)
+_SEPARATOR = r"[\r\n]|[\"'`] *[,+] *[\"'`]"
+_GLUE = re.compile(rf"(?=.*(?:{_SEPARATOR})){_GLUE_CHARACTERS}*", re.DOTALL)
 _PROPERTY_NAME = re.compile(rf"{_LETTER}++[\"'](?P<colon>:|\Z)")
 _QUOTES = ('"', "'", "`")
 _NUMBER = re.compile("[0-9eE+]{16}")
@@ -72,6 +75,7 @@ class PrivateKeyTail:
         self.is_complete = False  # 닫는 줄이나 `=` 채움을 봐서 본문이 더 없다
         self._in_header = False
         self._in_letters = self._has_body = continued
+        self._is_opening_line = True
 
     def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
         while True:
@@ -92,6 +96,8 @@ class PrivateKeyTail:
             seen = text[pos : pos + WINDOW]
             known = final or len(seen) == WINDOW
             blanks = _BLANKS.match(seen).end()
+            if "\n" in seen[:blanks] or "\r" in seen[:blanks]:
+                self._is_opening_line = False
             if _FULL_BLANKS.match(seen):
                 pos += blanks
                 continue
@@ -106,7 +112,8 @@ class PrivateKeyTail:
             if self.is_complete:
                 return pos, True
             if not self._has_body and not _LONG_LINE.match(after):
-                if header := _HEADER.match(after):
+                header = _HEADER.match(after)
+                if header and (not self._is_opening_line or header[1] in _ONE_LINE_HEADERS):
                     pos += blanks + header.end()
                     self._in_header = True
                     continue
