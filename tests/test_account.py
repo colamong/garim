@@ -121,6 +121,15 @@ def test_other_groupings_need_a_word(number):
     assert not scan(f"보내실 곳은 {number}입니다", ACCOUNT_ONLY)
 
 
+@pytest.mark.parametrize(
+    "name", ["접수 코드 ", "문의번호: ", "택배 ", "물류 접수 ", "예약 번호는 ", "반품 송장 "]
+)
+def test_bank_grouping_with_another_name_is_not_an_account(name):
+    assert not scan(name + "123-45-678901")
+    assert scan(name + "계좌 123-45-678901")
+    assert scan(name + "123-45-678901 신한은행")
+
+
 def test_context_word_must_fit_in_32_characters_on_the_left():
     assert scan("계좌" + " " * 30 + "110000000001")
     assert not scan("계좌" + " " * 31 + "110000000001")

@@ -52,6 +52,9 @@ _BANK_GROUPED = re.compile(
     "|".join("-".join(f"[0-9]{{{size}}}" for size in sizes) for sizes in _BANK_GROUPS)
 )
 
+# 묶음만으로 가릴 때는 번호 가까이에 이런 말이 있으면 다른 번호로 본다.
+_ANY_NUMBER_NAME = re.compile("번호|코드|접수|예약|문의|주문|배송|택배|물류|송장|등기|반품")
+
 _MOVING_MONEY = ("입금", "송금", "이체")
 _NAME_AFTER = FollowingWords(
     any_word(*(word for word in CONTEXT_WORDS if word not in _MOVING_MONEY)),
@@ -82,11 +85,11 @@ class AccountDetector:
             if named is WAIT:
                 return WAIT
             if not named:
-                return (
-                    Hit(len(value), GROUPED_SCORE, "account")
-                    if _BANK_GROUPED.fullmatch(value)
-                    else NO
+                near = w.left[-OTHER_NAME_REACH:]
+                is_bank_number = _BANK_GROUPED.fullmatch(value) and not _ANY_NUMBER_NAME.search(
+                    near
                 )
+                return Hit(len(value), GROUPED_SCORE, "account") if is_bank_number else NO
         score = SEPARATED_SCORE if "-" in value else PLAIN_SCORE
         return Hit(len(value), score, "account")
 

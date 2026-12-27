@@ -167,11 +167,11 @@ def test_time_grows_linearly_on_one_long_line(chunk_size):
         best = float("inf")
         for _ in range(3):
             masker = StreamMasker()
-            started = time.perf_counter()
+            started = time.process_time()
             for start in range(0, len(text), chunk_size):
                 masker.feed(text[start : start + chunk_size])
             masker.finish()
-            best = min(best, time.perf_counter() - started)
+            best = min(best, time.process_time() - started)
         return best
 
     assert seconds(line) <= 2.5 * seconds(line[: ALNUM_LINE_LENGTH // 2])

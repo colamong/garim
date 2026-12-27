@@ -75,6 +75,7 @@ ACCOUNT_WORDS = re.compile(
 )
 IPV4 = re.compile(rf"{BEFORE}(?:\d{{1,3}}\.){{3}}\d{{1,3}}{AFTER}", re.ASCII)
 OTHER_NUMBER = re.compile("(?:고객|거래|승인|주문|송장) ?번호")
+ANY_NUMBER = re.compile("번호|코드|접수|예약|문의|주문|배송|택배|물류|송장|등기|반품")
 BANK_GROUPS = re.compile(
     r"\d{3}-\d\d-\d{6}|\d{3,4}-\d{3}-\d{6}|\d{6}-\d\d-\d{6}|\d{4}-\d\d-\d{7}"
     r"|\d{3}-\d{6}-\d{5}|\d{3}-\d{4}-\d{4}-\d\d",
@@ -272,6 +273,8 @@ def _judge_account(text: str, finding: Finding, chosen: list[Finding]) -> Findin
         return None
     if ACCOUNT_AFTER.match(text, end):
         return finding
+    if ANY_NUMBER.search(text[max(0, start - 10) : start]):
+        return None
     return replace(finding, score=50) if BANK_GROUPS.fullmatch(text, start, end) else None
 
 
