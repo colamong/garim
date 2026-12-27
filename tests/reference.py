@@ -14,8 +14,7 @@ from garim.model import Finding, Kind, Policy
 HYPHENS = "‐‑‒–—―−－"
 SPACES = "\u00a0\u2007\u202f\u3000"
 
-# JSON 문자열 안의 줄바꿈·탭 표기 뒤에서는 새 단어가 시작된다.
-WORD_START = r"(?:(?<![0-9A-Za-z])|(?<=\\[nrt]))"
+WORD_START = "(?<![0-9A-Za-z])"
 BEFORE = rf"{WORD_START}(?<![0-9][-.])"
 AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
 S = "[-. ]?"
@@ -66,8 +65,6 @@ SECRETS = {
     "secret.google": rf"AIza{U}{{35,}}",
     "secret.slack": rf"(?:xox[abeoprs]|xapp-\d)-[0-9A-Za-z-]{{10}}{U}*",
     "secret.jwt": rf"eyJ{U}{{20,}}(?:\.{U}+)*",
-    "secret.private_key": r"-----BEGIN (?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED) )?PRIVATE KEY-----"
-    r"[0-9A-Za-z+/=\r\n\\-]*",
 }
 SECRET_PATTERNS = {rule: re.compile(WORD_START + body, re.ASCII) for rule, body in SECRETS.items()}
 EMAIL = re.compile(r"([0-9A-Za-z][0-9A-Za-z._%+-]*)@([0-9A-Za-z][0-9A-Za-z-]*(?:\.[0-9A-Za-z-]+)+)")
@@ -105,7 +102,7 @@ PRIVATE_NETWORKS = [
 
 
 def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
-    plain = "".join(map(_plain, text))
+    plain = _plain_text(text)
     candidates = [
         *_secrets(plain),
         *_emails(plain),
@@ -131,6 +128,27 @@ def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
         if not chosen or finding.start >= chosen[-1].end:
             chosen.append(finding)
     return tuple(chosen)
+
+
+def _plain_text(text: str) -> str:
+    """JSON 이스케이프를 이루는 글자를 지우되 뜻이 있는 글자 하나는 끝자리에 남긴다."""
+    plain, pos = "", 0
+    while pos < len(text):
+        if text[pos] != "\\":
+            plain += _plain(text[pos])
+            pos += 1
+            continue
+        letter = text[pos + 1 : pos + 2]
+        if letter == "u":
+            hexes = re.match("[0-9A-Fa-f]{0,4}", text[pos + 2 :]).group()
+            plain += "\0" * (2 + len(hexes))
+        elif letter and letter in '"\\/bfnrt':
+            meaning = {"n": "\n", "r": "\r", "t": "\t", "b": "\0", "f": "\0"}
+            plain += "\0" + meaning.get(letter, letter)
+        else:
+            plain += "\0"
+        pos = len(plain)
+    return plain
 
 
 def _plain(ch: str) -> str:
@@ -271,9 +289,6 @@ def _secrets(text: str):
 def _emails(text: str):
     for m in _matches(EMAIL, text):
         local, domain = m.groups()
-        backslashes = re.search(r"\\*\Z", text[: m.start()]).group()
-        if len(backslashes) % 2 and local[0] in "nrt":
-            continue
         # `git@`은 저장소 주소다. 아이디 중간에서 시작한 경우도 전체 아이디로 본다.
         whole = re.search(r"[0-9A-Za-z._%+-]*\Z", text[: m.start()]).group() + local
         version = re.match(r"v?\d+\.\d+\.\d", domain)
@@ -286,6 +301,11 @@ def _emails(text: str):
 
 def has_long_email(text: str) -> bool:
     """창 하나를 넘는 이메일. 앞 글자가 남을 수 있어 비교에서 뺀다(설계 5.2절)."""
-    plain = "".join(map(_plain, text))
+    plain = _plain_text(text)
     addresses = re.findall(r"[0-9A-Za-z._%+-]+@[0-9A-Za-z.-]*", plain)
     return any(len(address) >= 64 for address in addresses)
+
+
+def has_private_key(text: str) -> bool:
+    """개인 키의 끝은 줄 길이를 세어 정한다. `test_private_key.py`에서 따로 확인한다."""
+    return "PRIVATE KEY-----" in _plain_text(text)

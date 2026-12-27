@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from garim.chars import normalize
+from garim.chars import Normalizer
 from garim.detectors import DETECTORS
 from garim.detectors.base import LEFT_CONTEXT, NO, WAIT, WINDOW, Hit, Open, Undecided, Window
 from garim.model import Finding, Kind, Masked, Policy, StreamClosed
@@ -26,11 +26,14 @@ class StreamMasker:
         self._policy = policy
         self._detectors = tuple(d for d in DETECTORS if d.kind in policy.kinds)
         self._starts = _any_of(frozenset().union(*(d.first for d in self._detectors)))
+        self._normalizer = Normalizer()
         self._left = ""  # 붙잡은 글자 바로 앞의 원문. 글자 바꾸기가 끝난 상태
         self._held = ""  # 아직 내보내지 않은 원문
+        self._held_plain = ""  # 붙잡은 글자에 글자 바꾸기를 한 것
         self._offset = 0  # 붙잡은 글자의 원문 위치
         self._open: _OpenValue | None = None
         self._prev_kind: Kind | None = None
+        self._prev_rule: str | None = None
         self._prev_end = 0
         self._closed = False
 
@@ -60,7 +63,8 @@ class StreamMasker:
     def _close(self) -> None:
         """닫은 객체에 원문이 남지 않게 비운다."""
         self._closed = True
-        self._left = self._held = ""
+        self._left = self._held = self._held_plain = ""
+        self._normalizer.clear()
         self._open = None
 
     def _require_usable(self) -> None:
@@ -69,14 +73,15 @@ class StreamMasker:
 
     def _advance(self, chunk: str, *, final: bool) -> Masked:
         try:
-            return self._scan(self._held + chunk, final)
+            plain = self._held_plain + self._normalizer.feed(chunk)
+            return self._scan(self._held + chunk, plain, final)
         except BaseException:
             self.abort()
             raise
 
-    def _scan(self, raw: str, final: bool) -> Masked:
+    def _scan(self, raw: str, plain: str, final: bool) -> Masked:
         shift = len(self._left)  # text 위치 - raw 위치
-        text = self._left + normalize(raw)
+        text = self._left + plain
         base = self._offset - shift  # 원문 위치 - text 위치
         output: list[str] = []
         findings: list[Finding] = []
@@ -84,7 +89,7 @@ class StreamMasker:
 
         while True:
             if self._open is not None:
-                pos, ended = _skip_tail(text, pos, self._open.answer.tail, final)
+                pos, ended = self._open.answer.tail.skip(text, pos, final)
                 released = pos
                 if not ended:
                     break
@@ -110,11 +115,12 @@ class StreamMasker:
                 findings.append(
                     Finding(kind, base + pos, base + pos_end, answer.score, answer.rule)
                 )
-                self._prev_kind, self._prev_end = kind, base + pos_end
+                self._remember(findings[-1])
             pos = released = pos_end
 
         output.append(raw[released - shift : pos - shift])
         self._held = raw[pos - shift :]
+        self._held_plain = text[pos:]
         self._left = text[max(0, pos - LEFT_CONTEXT) : pos]
         self._offset = base + pos
         return Masked("".join(output), tuple(findings))
@@ -129,6 +135,7 @@ class StreamMasker:
             text=text[pos:end],
             at_end=final and end >= len(text),
             prev_kind=self._prev_kind,
+            prev_rule=self._prev_rule,
             prev_gap=None if self._prev_kind is None else base + pos - self._prev_end,
         )
         first = text[pos]
@@ -146,8 +153,13 @@ class StreamMasker:
     def _close_open_value(self, end: int) -> Finding:
         value = self._open
         self._open = None
-        self._prev_kind, self._prev_end = value.kind, end
-        return Finding(value.kind, value.start, end, value.answer.score, value.answer.rule)
+        finding = Finding(value.kind, value.start, end, value.answer.score, value.answer.rule)
+        self._remember(finding)
+        return finding
+
+    def _remember(self, finding: Finding) -> None:
+        self._prev_kind, self._prev_rule = finding.kind, finding.rule
+        self._prev_end = finding.end
 
 
 def mask(text: str, policy: Policy = Policy()) -> Masked:
@@ -166,19 +178,3 @@ def _any_of(characters: frozenset[str]) -> re.Pattern[str]:
     if not characters:
         return re.compile(r"(?!)")
     return re.compile(f"[{re.escape(''.join(sorted(characters)))}]")
-
-
-def _skip_tail(text: str, pos: int, tail: frozenset[str], final: bool) -> tuple[int, bool]:
-    """값에 이어지는 글자를 건너뛴 위치와, 값이 끝났는지를 돌려준다."""
-    run = re.compile(f"{_any_of(tail - {'.'}).pattern}*+")
-    while True:
-        pos = run.match(text, pos).end()
-        if pos == len(text):
-            return pos, final
-        if text[pos] != "." or "." not in tail:
-            return pos, True
-        if pos + 1 == len(text):
-            return pos, final
-        if not run.match(text, pos + 1).group():
-            return pos, True
-        pos += 1

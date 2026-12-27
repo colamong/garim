@@ -20,6 +20,7 @@ class Window(NamedTuple):
     text: str
     at_end: bool
     prev_kind: Kind | None
+    prev_rule: str | None
     prev_gap: int | None
 
 
@@ -30,6 +31,42 @@ class Undecided(Enum):
 
 NO = Undecided.NO
 WAIT = Undecided.WAIT
+
+
+class Tail(Protocol):
+    """접두 확정 뒤에 이어지는 글자를 건너뛴다."""
+
+    def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
+        """건너뛴 위치와 값이 끝났는지를 돌려준다.
+
+        더 봐야 알 수 있으면 64자보다 적게 남기고 멈춘다.
+        """
+        ...
+
+
+class CharacterTail:
+    """정해진 글자가 이어지는 동안 값으로 본다.
+
+    `.`은 다음 글자가 `.`이 아닌 값의 글자일 때만 넣는다.
+    """
+
+    def __init__(self, characters: frozenset[str]) -> None:
+        self._has_dot = "." in characters
+        others = re.escape("".join(sorted(characters - {"."})))
+        self._run = re.compile(f"[{others}]*+")
+
+    def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
+        while True:
+            pos = self._run.match(text, pos).end()
+            if pos == len(text):
+                return pos, final
+            if text[pos] != "." or not self._has_dot:
+                return pos, True
+            if pos + 1 == len(text):
+                return pos, final
+            if not self._run.match(text, pos + 1).group():
+                return pos, True
+            pos += 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,15 +80,12 @@ class Hit:
 
 @dataclass(frozen=True, slots=True)
 class Open:
-    """접두 확정. 앞 `length`자에 이어지는 `tail` 글자는 모두 값으로 보고 버린다.
-
-    `tail`에 `.`이 있으면 다음 글자가 `.`이 아닌 `tail` 글자일 때만 값에 넣는다.
-    """
+    """접두 확정. 앞 `length`자 뒤로 어디까지 값인지는 `tail`이 정하고, 그 글자는 버린다."""
 
     length: int
     score: int
     rule: str
-    tail: frozenset[str]
+    tail: Tail
 
 
 Answer = Undecided | Hit | Open
@@ -79,8 +113,6 @@ Shape = Sequence["str | Sequence[Shape]"]
 DIGITS = frozenset("0123456789")
 _NOT_JOINED_ON_RIGHT = r"(?![0-9A-Za-z])(?![-.][0-9])"
 DIGIT_JOINERS = frozenset("-.")
-# JSON 문자열 안의 줄바꿈과 탭. 뒤의 영문은 단어가 아니다.
-_ESCAPED_BREAKS = (r"\n", r"\r", r"\t")
 
 
 def digits(count: int) -> list[str]:
@@ -106,14 +138,9 @@ class NumberMatcher:
         return NO
 
 
-def inside_word(left: str) -> bool:
-    """바로 왼쪽이 영문·숫자인지 본다. JSON의 `\\n` 같은 표기는 빈칸으로 친다."""
-    return is_ascii_alnum(left[-1:]) and not left.endswith(_ESCAPED_BREAKS)
-
-
 def joined_on_left(left: str) -> bool:
     """바로 왼쪽이 영문·숫자나 `숫자-`, `숫자.`이면 더 긴 번호의 일부로 본다."""
-    if inside_word(left):
+    if is_ascii_alnum(left[-1:]):
         return True
     return left[-1:] in DIGIT_JOINERS and left[-2:-1] in DIGITS
 

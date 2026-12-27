@@ -5,10 +5,11 @@ import pytest
 
 import garim.scanner
 from garim import Finding, Kind, Masked, Policy, StreamClosed, StreamMasker, mask, scan
-from garim.detectors.base import NO, WAIT, Hit, Open
+from garim.detectors.base import NO, WAIT, CharacterTail, Hit, Open
 
 POLICY = Policy(rrn_reform_date=date(2095, 10, 5))
 RRN = "900101-3000001"
+TAIL = frozenset("abc")
 EMPTY = Masked("", ())
 
 
@@ -221,7 +222,9 @@ def test_earlier_kind_waiting_blocks_later_hit(use_detectors):
 
 def test_candidate_below_threshold_does_not_block_others(use_detectors):
     weak = FakeDetector(Kind.EMAIL, "#", lambda w: Hit(3, 49, "weak"))
-    weak_open = FakeDetector(Kind.RRN, "#", lambda w: Open(1, 49, "weak", frozenset("abc")))
+    weak_open = FakeDetector(
+        Kind.RRN, "#", lambda w: Open(1, 49, "weak", CharacterTail(frozenset("abc")))
+    )
     strong = FakeDetector(Kind.PHONE, "#", lambda w: Hit(1, 50, "phone.mobile"))
     use_detectors(weak, weak_open, strong)
 
@@ -249,13 +252,11 @@ def test_previous_kind_and_gap(use_detectors):
 
 # --- 접두 확정: 64자보다 긴 값 ---
 
-TAIL = frozenset("abc")
-
 
 def open_detector(tail):
     def answer(window):
         if window.text.startswith("#ab"):
-            return Open(3, 90, "long", tail)
+            return Open(3, 90, "long", CharacterTail(tail))
         return NO if window.at_end or len(window.text) >= 3 else WAIT
 
     return FakeDetector(Kind.SECRET, "#", answer)

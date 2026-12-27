@@ -13,6 +13,7 @@ WORDS = [
     *["카드 ", "card: ", "CARD "],
     *["여권 ", "Passport: ", "면허증 ", "번 계좌로 ", "로 송금", " 신한은행 ", " (체크카드) "],
     *["은 여권번호 ", " 계좌이체 ", "(계좌", "\\n", "\\\\n", "\\t"],
+    *["\\", '\\"', "\\/", "\\b", "\\u", "\\u0", "\\uc8fc", "\\u003"],
     *["전화 ", "입니다", "로 연락 주세요. ", "안녕하세요 ", "가", " 그리고 ", "。", "😀", "👩‍👩‍👧"],
     *[
         "hello ",
@@ -115,10 +116,13 @@ def _bank_account(rng: Random) -> str:
 
 def _private_key(rng: Random) -> str:
     kind = rng.choice(["", "RSA ", "EC ", "OPENSSH ", "PUBLIC "])
-    line_break = rng.choice(["\n", "\\n"])
-    head = f"-----BEGIN {kind}PRIVATE KEY-----"
-    body = "".join(rng.choices("aB3+/=", k=rng.choice([0, 5, 90])))
-    return line_break.join([head, body, "-----END "])
+    line_break = rng.choice(["\n", "\\n", "\r\n", "\n  ", " ", ""])
+    headers = rng.choice([[], [], ["Proc-Type: 4,ENCRYPTED", "DEK-Info: AES-128-CBC,AB01", ""]])
+    width = rng.choice([1, 40, 64, 90])
+    lines = ["".join(rng.choices("aB3+/", k=width)) for _ in range(rng.randint(0, 3))]
+    last = "".join(rng.choices("aB3+/=", k=rng.randint(0, width)))
+    end = rng.choice(["-----END ", f"-----END {kind}PRIVATE KEY-----", "OK"])
+    return line_break.join([f"-----BEGIN {kind}PRIVATE KEY-----", *headers, *lines, last, end])
 
 
 def _ip(rng: Random) -> str:
@@ -173,8 +177,7 @@ def random_text(rng: Random) -> str:
                 _secret,
                 _email,
                 _number,
-                None,
-                None,
+                *[None] * 6,
             ]
         )
         part = rng.choice(WORDS) if make is None else make(rng)
