@@ -158,7 +158,7 @@ def test_body_does_not_leak_when_every_line_is_wrapped(before, after):
     assert not re.search("[0-9A-Za-z]", left.replace("\\n", ""))
 
 
-@pytest.mark.parametrize("separator", ['", "', '","', "', '", "','", '" + "'])
+@pytest.mark.parametrize("separator", ['", "', '","', "', '", "','", '" + "', '",\t"'])
 @pytest.mark.parametrize("last", ["gGcGvCVv", "DTzms=", r"DTzms\u003d"])
 def test_body_does_not_leak_from_a_list_on_one_line(separator, last):
     lines = [marker("BEGIN", "OPENSSH "), "aB3x" * 17, last, marker("END", "OPENSSH ")]
@@ -168,6 +168,30 @@ def test_body_does_not_leak_from_a_list_on_one_line(separator, last):
     assert mask(text).text.count(LABEL) == 3
     assert last.removesuffix("=").removesuffix(r"\u003d") not in mask(text).text
     assert stream(list(text)) == mask(text).text
+
+
+def test_body_does_not_leak_from_a_list_in_json_in_json():
+    lines = [marker("BEGIN", "RSA "), "aB3x" * 16, "gGcGvCVv", marker("END", "RSA ")]
+    arguments = json.dumps({"a": json.dumps(lines)})
+
+    masked = mask(arguments).text
+    assert stream(list(arguments)) == masked
+    assert "gGcG" not in masked
+    assert len(json.loads(json.loads(masked)["a"])) == len(lines)
+
+
+@pytest.mark.parametrize(
+    "after", ['", "utf8", "strict")', "', 'v2'] = parts", '" + "seoul" + "done"']
+)
+def test_strings_after_a_marker_without_a_body_are_left_alone(after):
+    check(f"s.split({after[0]}{marker('BEGIN')}{after}", f"s.split({after[0]}{LABEL}{after}")
+
+
+@pytest.mark.parametrize("name", ["Comment", "Version", "Content-Domain", "proc-type"])
+def test_other_headers_on_the_line_of_the_marker(name):
+    text = " ".join([marker("BEGIN"), f"{name}: k", "aB3x" * 3, "gGcGvCVv", marker("END")])
+
+    check(f"{text}\n끝", f"{LABEL}\n끝")
 
 
 @pytest.mark.parametrize("value", ["then a long paragraph. Second sentence.", "끝"])

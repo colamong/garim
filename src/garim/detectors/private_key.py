@@ -46,7 +46,7 @@ _LONG_LINE = re.compile(_LONG)
 _HEADER = re.compile("([0-9A-Za-z-]{1,40}):")
 _HEADER_SO_FAR = re.compile("[0-9A-Za-z-]{1,40}")
 # 여는 줄과 같은 줄에서는 이 이름만 머리말로 본다. `표식 marker: 설명`이 지워지지 않게 한다.
-_ONE_LINE_HEADERS = ("Proc-Type", "DEK-Info")
+_ONE_LINE_HEADERS = frozenset({"proc-type", "dek-info", "content-domain", "comment", "version"})
 _HEADER_VALUE = re.compile(rf'(?:[^\r\n"{FILLER}-]|{FILLER}[^\r\n]|-(?!----|-{{0,3}}\Z))*+')
 _HEADER_VALUE_STOPS = re.compile(f"{FILLER}|-{{0,4}}")
 
@@ -61,7 +61,8 @@ _MAX_GAP = 256
 # 소스 코드의 `" +` 줄바꿈 `"`, 목록의 `", "`, 인용문의 `> `처럼 기호만 끼면 짧은 줄도 본다.
 _MAX_GLUE = 24
 _GLUE_CHARACTERS = r"[\0 \t\r\n\"'`,.;+*/|>#\\-]"
-_SEPARATOR = r"[\r\n]|[\"'`] *[,+] *[\"'`]"
+_LINE_BREAK = re.compile(r"[\r\n]")
+_SEPARATOR = rf"[\r\n]|[\"'`]{_SPACES}[,+]{_SPACES}{FILLER}?[\"'`]"
 _GLUE = re.compile(rf"(?=.*(?:{_SEPARATOR})){_GLUE_CHARACTERS}*", re.DOTALL)
 _PROPERTY_NAME = re.compile(rf"{_LETTER}++[\"'](?P<colon>:|\Z)")
 _QUOTES = ('"', "'", "`")
@@ -72,9 +73,10 @@ class PrivateKeyTail:
     """머리말, 본문, 닫는 줄을 차례로 건너뛴다. 글자는 남기지 않는다."""
 
     def __init__(self, *, continued: bool = False) -> None:
+        self.has_body = continued
         self.is_complete = False  # 닫는 줄이나 `=` 채움을 봐서 본문이 더 없다
         self._in_header = False
-        self._in_letters = self._has_body = continued
+        self._in_letters = continued
         self._is_opening_line = True
 
     def skip(self, text: str, pos: int, final: bool) -> tuple[int, bool]:
@@ -111,9 +113,9 @@ class PrivateKeyTail:
                 return pos, False
             if self.is_complete:
                 return pos, True
-            if not self._has_body and not _LONG_LINE.match(after):
+            if not self.has_body and not _LONG_LINE.match(after):
                 header = _HEADER.match(after)
-                if header and (not self._is_opening_line or header[1] in _ONE_LINE_HEADERS):
+                if header and (not self._is_opening_line or header[1].lower() in _ONE_LINE_HEADERS):
                     pos += blanks + header.end()
                     self._in_header = True
                     continue
@@ -125,7 +127,7 @@ class PrivateKeyTail:
             if is_line is NO:
                 return pos, True
             pos += blanks
-            self._in_letters = self._has_body = True
+            self._in_letters = self.has_body = True
 
 
 def _is_line(text: str, known: bool) -> bool | Undecided:
@@ -139,7 +141,7 @@ def _is_line(text: str, known: bool) -> bool | Undecided:
     return True if _FIRST_LETTER.match(text) else NO
 
 
-def match_continued(w: Window) -> int | Undecided:
+def match_continued(w: Window, *, has_body: bool) -> int | Undecided:
     """바로 앞에서 끊긴 본문이 이어지면 첫 글자의 길이를 돌려준다."""
     is_inside_escape = w.left.endswith(FILLER) and w.text[0] in (FILLER, "/")
     if w.prev_gap > _MAX_GAP or is_inside_escape:
@@ -156,6 +158,9 @@ def match_continued(w: Window) -> int | Undecided:
         return WAIT
     glue = w.left[len(w.left) - w.prev_gap :] if w.prev_gap <= _MAX_GLUE else ""
     if not _GLUE.fullmatch(glue) or ('"' in glue and not is_quoted):
+        return NO
+    # `text.split("여는 줄", "utf8")`의 뒤 문자열은 본문이 아니다.
+    if not has_body and not _LINE_BREAK.search(glue):
         return NO
     if name := _PROPERTY_NAME.match(w.text):
         if name["colon"]:
