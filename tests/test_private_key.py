@@ -118,6 +118,15 @@ def test_block_right_after_a_letter():
     check("KEY" + "\n".join(lines), f"KEY{LABEL}")
 
 
+def test_long_lines_do_not_leak_from_a_log():
+    lines = [marker("BEGIN"), *body_lines(Random(11))]
+    text = "".join(f"2026-12-28 09:00:00.000 INFO [worker-1] {line}\n" for line in lines)
+
+    masked = mask(text).text
+    assert stream(list(text)) == masked
+    assert not any(line in masked for line in lines[:-1])
+
+
 def test_value_ends_with_the_json_string():
     arguments = json.dumps({"a": f"{marker('BEGIN')}\nabcd", "b" * 40: "ok"})
 

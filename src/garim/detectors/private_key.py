@@ -40,28 +40,33 @@ _FULL_BLANKS = re.compile(rf"(?:{FILLER}?[\r\n\t]| ){{{_MAX_BLANKS}}}")
 # 글이 이만큼 띄어쓰기 없이 이어지는 일은 드물어 본문으로 본다.
 _LONG_RUN = re.compile(f"{_LETTER}{{32}}")
 
-# 소스 코드의 `" +` 줄바꿈 `"`이나 인용문의 `> `처럼 본문 사이에 끼는 글자
+# 줄마다 붙은 시각처럼 본문 사이에 낀 글자가 이만큼을 넘지 않으면 이어진 본문으로 본다.
+_MAX_GAP = 64
+# 소스 코드의 `" +` 줄바꿈 `"`이나 인용문의 `> `처럼 기호만 끼면 짧은 마지막 줄까지 본다.
 _MAX_GLUE = 24
 _GLUE_CHARACTER = r"[\0-/:-@\[-`{-\x7f]"
 _GLUE = re.compile(_GLUE_CHARACTER + "+")
-_LAST_LINE = rf"{_LETTER}+{_GLUE_CHARACTER}{{0,20}}?"
-_CONTINUED = re.compile(
-    rf"{_LETTER}{{32}}|{_LETTER}+={{1,2}}(?![0-9A-Za-z+/=])|{_LAST_LINE}-----END"
+_LAST_LINE = re.compile(
+    rf"{_LETTER}+(?:={{1,2}}(?![0-9A-Za-z+/=])|{_GLUE_CHARACTER}{{0,20}}?-----END)"
 )
-_CONTINUED_SO_FAR = re.compile(rf"{_LETTER}+(?:{FILLER}|{_GLUE_CHARACTER}{{0,25}}E?N?)")
+_LAST_LINE_SO_FAR = re.compile(rf"{_LETTER}+(?:{FILLER}|{_GLUE_CHARACTER}{{0,25}}E?N?)")
 
 
 def match_continued(w: Window) -> int | Undecided:
     """바로 앞에서 끊긴 본문이 이어지면 첫 글자의 길이를 돌려준다."""
-    glue = w.left[len(w.left) - w.prev_gap :] if w.prev_gap <= _MAX_GLUE else ""
-    if not _GLUE.fullmatch(glue):
+    if w.prev_gap > _MAX_GAP or not _LETTERS.match(w.text).end():
         return NO
+    first = 2 if w.text[0] == FILLER else 1
+    if _LONG_RUN.match(w.text):
+        return first
     may_grow = not w.at_end and len(w.text) < WINDOW
-    if may_grow and _CONTINUED_SO_FAR.fullmatch(w.text):
+    if may_grow and _LETTERS_SO_FAR.fullmatch(w.text):
         return WAIT
-    if not _CONTINUED.match(w.text):
+    if w.prev_gap > _MAX_GLUE or not _GLUE.fullmatch(w.left[len(w.left) - w.prev_gap :]):
         return NO
-    return 2 if w.text[0] == FILLER else 1
+    if may_grow and _LAST_LINE_SO_FAR.fullmatch(w.text):
+        return WAIT
+    return first if _LAST_LINE.match(w.text) else NO
 
 
 class PrivateKeyTail:
