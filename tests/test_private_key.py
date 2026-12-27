@@ -169,6 +169,10 @@ def test_every_two_way_split():
             assert stream(chunks) == masked
 
 
+def test_continued_body_that_starts_with_an_escaped_slash():
+    check(marker("BEGIN") + ",\\/" + "aB3x" * 8, f"{LABEL},{LABEL}")
+
+
 def test_random_blocks_and_splits():
     rng = Random(8)
     glue = [

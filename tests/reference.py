@@ -85,9 +85,11 @@ BANKS_AFTER = "|".join(
     word for word in ACCOUNT_WORDS.pattern.split("|") if word not in ("입금", "송금", "이체")
 )
 ACCOUNT_AFTER = re.compile(
-    rf"{LINK}(?:{BANKS_AFTER})(?<!계좌(?=이체))|번?으?로 ?(?:입금|송금|이체)"
+    rf"{LINK}(?:{BANKS_AFTER})(?!(?<=계좌) ?이체)|번?으?로 ?(?:입금|송금|이체)"
 )
 CARD_AFTER = re.compile(rf"{LINK}(?:신용|체크|법인)?카드")
+OTHER_CARDS = "카드 ?(?:뉴스|게임|놀이|섹션|지갑|리더)"
+NOT_CARD_AFTER = re.compile(LINK + OTHER_CARDS)
 PASSPORT = re.compile(
     rf"{BEFORE}(?:[A-Z]\d{{8}}|[A-Z]\d{{3}}[A-Z]\d{{4}}|[A-Z]{{2}}\d{{7}}){AFTER}", re.ASCII
 )
@@ -197,27 +199,43 @@ def _phones(text: str):
 
 
 def _cards(text: str):
-    # 같은 자리에서 Luhn이 맞는 번호가 있으면 틀린 번호는 버린다.
-    mistyped, valid_starts = [], set()
+    """같은 자리에서 시작하는 후보를 모아 하나로 정한다."""
+    by_start: dict[int, list[str]] = {}
     for pattern in CARDS:
         for m in _matches(pattern, text):
-            numbers = [int(ch) for ch in m.group() if ch.isdigit()]
-            total = sum(numbers[-1::-2]) + sum(LUHN_DOUBLED[n] for n in numbers[-2::-2])
-            separated = len(numbers) < len(m.group())
-            left = text[max(0, m.start() - 32) : m.start()]
-            worded = re.search("카드|card", left, re.IGNORECASE)
-            if total % 10:
-                # 다른 번호 이름을 지우고 남은 오른쪽에 카드라는 말이 있어야 한다.
-                *_, nearest = re.split("(?:고객|거래|승인|주문|송장) ?번호", left)
-                named = re.search("카드|card", nearest, re.IGNORECASE)
-                if not named and nearest == left:
-                    named = CARD_AFTER.match(text, m.end())
-                if named and re.fullmatch(r"\d{1,6}(?:[- ]\d{1,6})+", m.group()):
-                    mistyped.append(Finding(Kind.CARD, m.start(), m.end(), 60, "card"))
-                continue
-            valid_starts.add(m.start())
-            yield Finding(Kind.CARD, m.start(), m.end(), 80 if separated or worded else 60, "card")
-    yield from (finding for finding in mistyped if finding.start not in valid_starts)
+            by_start.setdefault(m.start(), []).append(m.group())
+    for start, values in by_start.items():
+        left = text[max(0, start - 32) : start]
+        valid = [value for value in values if _luhn(value)]
+        grouped = [v for v in values if all(len(part) <= 6 for part in re.split("[- ]", v))]
+        if valid:
+            value = max([min(valid, key=len), *grouped], key=len)
+            supported = re.search("[- ]", value) or _names_card(left)
+            yield Finding(Kind.CARD, start, start + len(value), 80 if supported else 60, "card")
+        elif grouped:
+            value = max(grouped, key=len)
+            # 다른 번호 이름을 지우고 남은 오른쪽에 카드라는 말이 있어야 한다.
+            *_, nearest = OTHER_NUMBER.split(left)
+            named = _names_card(nearest)
+            if not named and nearest == left:
+                after = text[start + len(value) :]
+                named = CARD_AFTER.match(after) and not NOT_CARD_AFTER.match(after)
+            if named:
+                yield Finding(Kind.CARD, start, start + len(value), 60, "card")
+
+
+def _luhn(value: str) -> bool:
+    numbers = [int(ch) for ch in value if ch.isdigit()]
+    return (sum(numbers[-1::-2]) + sum(LUHN_DOUBLED[n] for n in numbers[-2::-2])) % 10 == 0
+
+
+def _names_card(left: str) -> bool:
+    """다른 뜻의 말을 지우고 남은 글에 카드라는 말이 있다."""
+    if "카드" in re.sub(rf"(메모리|그래픽|포스트) ?카드|{OTHER_CARDS}", "", left):
+        return True
+    kinds, ends = ("", "credit", "debit", "check", "bank"), ("", "s", "no", "num", "number")
+    names = {f"{kind}card{end}" for kind in kinds for end in ends}
+    return any(word in names for word in re.findall("[a-z]+", left.lower()))
 
 
 def _licenses(text: str):

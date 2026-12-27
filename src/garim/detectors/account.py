@@ -56,9 +56,9 @@ _MOVING_MONEY = ("입금", "송금", "이체")
 _NAME_AFTER = FollowingWords(
     any_word(*(word for word in CONTEXT_WORDS if word not in _MOVING_MONEY)),
     ["번?", "으?", "로", " ?", *any_word(*_MOVING_MONEY)],
+    # `번호 계좌이체 완료`의 번호는 계좌가 아니라 거래번호일 때가 많다.
+    exceptions=[*"계좌", " ?", *"이체"],
 )
-# `번호 계좌이체 완료`의 번호는 계좌가 아니라 거래번호일 때가 많다.
-_ACCOUNT_WORD, _TRANSFER = "계좌", "이체"
 
 
 class AccountDetector:
@@ -78,7 +78,7 @@ class AccountDetector:
             return found
         value = found.group()
         if evidence < 0:
-            named = _named_after(w.text[len(value) :], w.at_end)
+            named = _NAME_AFTER.match(w.text[len(value) :], w.at_end)
             if named is WAIT:
                 return WAIT
             if not named:
@@ -97,15 +97,3 @@ def _evidence(w: Window) -> int:
     if w.prev_kind is Kind.ACCOUNT and w.prev_gap <= LEFT_CONTEXT:
         evidence = max(evidence, len(w.left) - w.prev_gap)
     return evidence
-
-
-def _named_after(rest: str, at_end: bool) -> bool | Undecided:
-    found = _NAME_AFTER.match(rest, at_end)
-    if not isinstance(found, re.Match):
-        return WAIT if found is WAIT else False
-    if not found.group().endswith(_ACCOUNT_WORD):
-        return True
-    after = rest[found.end() : found.end() + len(_TRANSFER)]
-    if not at_end and after != _TRANSFER and _TRANSFER.startswith(after):
-        return WAIT
-    return after != _TRANSFER

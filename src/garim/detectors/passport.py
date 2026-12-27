@@ -43,10 +43,10 @@ class PassportDetector:
         length = found.end()
         if last_position(w.left.lower(), CONTEXT_WORDS) >= 0:
             return Hit(length, NAMED_SCORE, "passport")
-        name = _NAME_AFTER.match(w.text[length:], w.at_end)
-        if name is WAIT:
+        named = _NAME_AFTER.match(w.text[length:], w.at_end)
+        if named is WAIT:
             return WAIT
-        if name is not None:
+        if named:
             return Hit(length, NAMED_SCORE, "passport")
         current = _CURRENT_KOREAN.fullmatch(found.group())
         return Hit(length, CURRENT_KOREAN_SCORE if current else PLAIN_SCORE, "passport")

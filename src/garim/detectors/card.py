@@ -11,11 +11,9 @@ from garim.detectors.context import (
     FollowingWords,
     any_word,
     last_other_number_name,
-    last_position,
+    last_word,
 )
 from garim.model import Kind, Policy
-
-CONTEXT_WORDS = ("카드", "card")
 
 MISTYPED_SCORE = 60
 PLAIN_SCORE = 60
@@ -45,7 +43,7 @@ _MASTERCARD_2_SERIES = [
     ]
 ]
 
-# 첫 글자마다 짧은 번호부터 본다. 짧은 번호가 맞으면 뒤의 숫자를 더 끌어들이지 않는다.
+# 첫 글자마다 짧은 번호부터 둔다. 붙여 쓴 번호는 짧은 쪽이 맞으면 뒤의 숫자를 끌어들이지 않는다.
 _MATCHERS: dict[str, tuple[NumberMatcher, ...]] = {
     "2": (_card(_MASTERCARD_2_SERIES, 4, *_FOUR_GROUPS),),
     "3": (
@@ -63,7 +61,17 @@ _MATCHERS: dict[str, tuple[NumberMatcher, ...]] = {
 }
 
 
-_NAME_AFTER = FollowingWords(any_word(*(kind + "카드" for kind in ("", "신용", "체크", "법인"))))
+# `카드`가 들었지만 결제 카드가 아닌 말
+_NOT_CARD_BEFORE = ("메모리", "그래픽", "포스트")
+_NOT_CARD_AFTER = ("뉴스", "게임", "놀이", "섹션", "지갑", "리더")
+_NAME_BEFORE = re.compile(
+    rf"(?:{'|'.join(_NOT_CARD_BEFORE)}) ?카드|카드 ?(?:{'|'.join(_NOT_CARD_AFTER)})"
+    r"|(?P<word>카드|(?<![a-z])(?:credit|debit|check|bank)?card(?:s|no|num|number)?(?![a-z]))"
+)
+_NAME_AFTER = FollowingWords(
+    any_word(*(kind + "카드" for kind in ("", "신용", "체크", "법인"))),
+    exceptions=[*"카드", " ?", *any_word(*_NOT_CARD_AFTER)],
+)
 
 
 class CardDetector:
@@ -71,39 +79,42 @@ class CardDetector:
     first = frozenset(_MATCHERS)
 
     def match(self, w: Window, policy: Policy) -> Answer:
-        mistyped = None  # 카드 묶음대로 나뉘었지만 Luhn이 틀린 번호
+        valid_length = grouped_length = 0
         for matcher in _MATCHERS.get(w.text[0], ()):
             found = matcher.match(w)
             if found is WAIT:
                 return WAIT
             if isinstance(found, re.Match):
                 value = found.group()
-                number = value.replace("-", "").replace(" ", "")
-                if _passes_luhn(number):
-                    supported = len(number) < len(value) or _word_before(w.left) >= 0
-                    score = SUPPORTED_SCORE if supported else PLAIN_SCORE
-                    return Hit(len(value), score, "card")
-                if mistyped is None and _is_grouped(value):
-                    mistyped = value
-        return NO if mistyped is None else _match_mistyped(w, len(mistyped))
+                if _passes_luhn(value.replace("-", "").replace(" ", "")):
+                    valid_length = valid_length or len(value)
+                if _is_grouped(value):
+                    grouped_length = len(value)
+        # 카드 묶음이 더 이어지면 마지막 묶음이 남지 않게 함께 가린다.
+        length = max(valid_length, grouped_length)
+        if not valid_length:
+            return _match_mistyped(w, length) if length else NO
+        is_separated = not w.text[:length].isdigit()
+        is_supported = is_separated or _name_before(w.left) >= 0
+        return Hit(length, SUPPORTED_SCORE if is_supported else PLAIN_SCORE, "card")
 
 
 def _match_mistyped(w: Window, length: int) -> Answer:
     """잘못 적은 카드번호도 개인정보다. 다른 번호일 수 있어 카드라고 적혔을 때만 가린다."""
-    word, other_name = _word_before(w.left), last_other_number_name(w.left)
-    if other_name > word:
+    name, other_name = _name_before(w.left), last_other_number_name(w.left)
+    if other_name > name:
         return NO
-    if word < 0:
-        name = _NAME_AFTER.match(w.text[length:], w.at_end)
-        if name is WAIT:
+    if name < 0:
+        named = _NAME_AFTER.match(w.text[length:], w.at_end)
+        if named is WAIT:
             return WAIT
-        if name is None:
+        if not named:
             return NO
     return Hit(length, MISTYPED_SCORE, "card")
 
 
-def _word_before(left: str) -> int:
-    return last_position(left.lower(), CONTEXT_WORDS)
+def _name_before(left: str) -> int:
+    return last_word(left.lower(), _NAME_BEFORE)
 
 
 def _is_grouped(value: str) -> bool:

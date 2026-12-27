@@ -1,6 +1,7 @@
 import pytest
 
 from garim import Kind, Policy, StreamMasker, mask, scan
+from tests.splits import two_splits
 
 LABEL = "[카드번호]"
 CARD_ONLY = Policy(kinds=frozenset({Kind.CARD}), thresholds={Kind.CARD: 0})
@@ -137,8 +138,85 @@ def test_not_a_card_number(text):
     assert mask(text, CARD_ONLY).text == text
 
 
-def test_shorter_valid_number_wins_over_a_longer_one():
-    """16자리가 맞으면 뒤에 오는 숫자를 카드번호로 끌어들이지 않는다."""
-    text = "4111 1111 1111 1111 " + card("4111111111111111", 19)[-3:]
+@pytest.mark.parametrize(
+    "number",
+    [
+        "4111 1111 1111 1112 123",  # 둘 다 Luhn이 틀림
+        "4111 1111 1111 1111 123",  # 16자리만 맞음
+        "4111 1111 1111 1111 " + card("4111111111111111", 19)[-3:],  # 둘 다 맞음
+        "4111-1111-1111-1112-123",
+        "6200 0000 0000 0000 1",
+        "6200 0000 0000 0000 123",
+    ],
+)
+def test_last_group_of_a_longer_card_does_not_remain(number):
+    text = f"카드 {number} 끝"
 
-    assert mask(text, CARD_ONLY).text == f"{LABEL} {text[-3:]}"
+    assert mask(text, CARD_ONLY).text == f"카드 {LABEL} 끝"
+    for chunks in [list(text), *two_splits(text)]:
+        assert stream(chunks) == f"카드 {LABEL} 끝"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("4111111111111111 300원", f"{LABEL} 300원"),
+        ("4111 1111 1111 1111 30원", f"{LABEL} 30원"),
+        ("4111 1111 1111 1111 1234", f"{LABEL} 1234"),
+        ("5555 5555 5555 4444 123", f"{LABEL} 123"),  # 19자리를 쓰지 않는 카드
+    ],
+)
+def test_number_after_a_card_is_not_its_last_group(text, expected):
+    assert mask(text, CARD_ONLY).text == expected
+
+
+WRONG = "4111-1111-1111-1112"
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        *("card: ", "Card no. ", "card_number=", "cardNumber: ", "creditCard ", "debit card "),
+        *("결제카드 ", "카드 번호 ", "카드로 결제 ", "카드뉴스 카드 "),
+    ],
+)
+def test_card_names(before):
+    assert mask(before + WRONG).text == before + LABEL
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        *("postcard 주문 ", "scorecard ", "discard ", "cardinal ", "wildcard: "),
+        *("카드뉴스 ", "카드 뉴스 ", "카드게임 ", "카드지갑 ", "카드 섹션 "),
+        *("메모리카드 ", "메모리 카드 ", "그래픽 카드 ", "포스트카드 "),
+    ],
+)
+def test_words_that_only_contain_card(before):
+    assert mask(before + WRONG).text == before + WRONG
+    assert [finding.score for finding in scan(before + "4111111111111111")] == [60]
+
+
+@pytest.mark.parametrize(
+    "after", [" 카드뉴스", " 카드 뉴스", " 카드게임", "는 카드 지갑", " 카드리더"]
+)
+def test_words_after_the_number_that_only_contain_card(after):
+    text = WRONG + after
+
+    assert mask(text).text == text
+    for chunks in [list(text), *two_splits(text)]:
+        assert stream(chunks) == text
+
+
+@pytest.mark.parametrize("after", [" 카드", " 카드 누", " 카드 게시", " 카드로 결제"])
+def test_card_name_after_the_number(after):
+    text = WRONG + after
+
+    assert mask(text).text == LABEL + after
+    for chunks in [list(text), *two_splits(text)]:
+        assert stream(chunks) == LABEL + after
+
+
+def stream(chunks: list[str]) -> str:
+    masker = StreamMasker(CARD_ONLY)
+    return "".join([masker.feed(chunk).text for chunk in chunks] + [masker.finish().text])

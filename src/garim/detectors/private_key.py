@@ -54,7 +54,7 @@ _LAST_LINE_SO_FAR = re.compile(rf"{_LETTER}+(?:{FILLER}|{_GLUE_CHARACTER}{{0,25}
 
 def match_continued(w: Window) -> int | Undecided:
     """바로 앞에서 끊긴 본문이 이어지면 첫 글자의 길이를 돌려준다."""
-    if w.prev_gap > _MAX_GAP or not _LETTERS.match(w.text).end():
+    if w.prev_gap > _MAX_GAP:
         return NO
     first = 2 if w.text[0] == FILLER else 1
     if _LONG_RUN.match(w.text):
