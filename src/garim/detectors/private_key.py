@@ -129,10 +129,10 @@ class PrivateKeyTail:
     def _skip_blanks(self, text: str, pos: int, final: bool) -> tuple[int, bool | None]:
         """빈칸 뒤에 키가 이어지면 그 앞까지 건너뛴다. 끝났는지 모르면 `None`이다."""
         while True:
+            if self._after_padding:
+                pos = _PADDING.match(text, pos).end()
             seen = text[pos : pos + WINDOW]
             known = final or len(seen) == WINDOW
-            if self._after_padding:
-                pos, seen = pos + len(seen) - len(seen.lstrip("=")), seen.lstrip("=")
             blanks = _BLANKS.match(seen).end()
             if "\n" in seen[:blanks] or "\r" in seen[:blanks]:
                 self._start_line()

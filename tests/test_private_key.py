@@ -173,6 +173,14 @@ def test_continued_body_that_starts_with_an_escaped_slash():
     check(marker("BEGIN") + ",\\/" + "aB3x" * 8, f"{LABEL},{LABEL}")
 
 
+def test_long_padding_split_anywhere():
+    text = marker("BEGIN") + "\nabc" + "=" * 200 + "\nOK"
+
+    assert mask(text).text == f"{LABEL}\nOK"
+    for chunks in two_splits(text):
+        assert stream(chunks) == f"{LABEL}\nOK"
+
+
 def test_random_blocks_and_splits():
     rng = Random(8)
     glue = [
