@@ -167,6 +167,7 @@ def test_last_group_of_a_longer_card_does_not_remain(number):
         ("4111-1111-1111-1111 - 123원", f"{LABEL} - 123원"),
         ("4111 1111 1111 1111  123원", f"{LABEL}  123원"),
         ("카드 4111-1111-1111-1112 - 123원", f"카드 {LABEL} - 123원"),
+        ("카드 4111-1111-1111-1112 - 001원", f"카드 {LABEL} - 001원"),  # 19자리는 Luhn이 맞음
     ],
 )
 def test_number_after_a_card_is_not_its_last_group(text, expected):

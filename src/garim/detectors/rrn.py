@@ -12,6 +12,7 @@ from garim.detectors.base import (
     Undecided,
     Window,
     digits,
+    has_wide_gap,
     is_separated,
 )
 from garim.model import MAX_SCORE, Kind, Policy
@@ -62,10 +63,13 @@ class RrnDetector:
         if birth is None:
             return NO
 
+        is_named = any(word in w.left for word in CONTEXT_WORDS)
+        if has_wide_gap(value) and not is_named:
+            return NO
         score = VALID_DATE
         if is_separated(value):
             score += SEPARATOR_BONUS
-        if any(word in w.left for word in CONTEXT_WORDS):
+        if is_named:
             score += CONTEXT_BONUS
         if _checksum_matches(number):
             score += CHECKSUM_BONUS

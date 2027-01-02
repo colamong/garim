@@ -89,18 +89,20 @@ class CardDetector:
     first = frozenset(_MATCHERS)
 
     def match(self, w: Window, policy: Policy) -> Answer:
-        valid_length = grouped_length = 0
+        shortest = valid_length = grouped_length = 0
         for matcher in _MATCHERS.get(w.text[0], ()):
             found = matcher.match(w)
             if found is WAIT:
                 return WAIT
             if isinstance(found, re.Match):
                 value = found.group()
+                shortest = shortest or len(value)
+                if has_wide_gap(value[shortest:]):
+                    continue
                 if _passes_luhn(value.replace("-", "").replace(" ", "")):
                     valid_length = valid_length or len(value)
                 # 카드 묶음이 더 이어지면 마지막 묶음이 남지 않게 함께 가린다.
-                extra = value[max(valid_length, grouped_length) or len(value) :]
-                if _is_grouped(value) and not has_wide_gap(extra):
+                if _is_grouped(value):
                     grouped_length = len(value)
         length = max(valid_length, grouped_length)
         if not valid_length:

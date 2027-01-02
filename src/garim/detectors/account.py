@@ -90,7 +90,7 @@ class AccountDetector:
             return NO
         evidence = _evidence(w)
         plain = _MATCHER.match(w)
-        if evidence < 0 or _is_only_next_to(plain, found):
+        if evidence <= last_position(w.left, _MOVING_MONEY) or _is_only_next_to(plain, found):
             found = plain
         if found is NO:
             return NO

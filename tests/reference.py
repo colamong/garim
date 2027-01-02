@@ -186,6 +186,9 @@ def _matches(pattern: re.Pattern[str], text: str):
 
 def _rrns(text: str, policy: Policy):
     for m in _matches(RRN, text):
+        named = RRN_WORDS.search(text[max(0, m.start() - 32) : m.start()])
+        if len(m.group(4)) > 1 and not named:
+            continue
         yy, month, day, separator, gender, _, check = m.groups()
         year = int(yy) + (1900 if int(gender) in (1, 2, 5, 6) else 2000)
         month, day = int(month), int(day)
@@ -199,7 +202,7 @@ def _rrns(text: str, policy: Policy):
 
         score = 40
         score += 20 if len(separator) == 1 else 0
-        score += 30 if RRN_WORDS.search(text[max(0, m.start() - 32) : m.start()]) else 0
+        score += 30 if named else 0
         if int(check) == expected:
             score += 20
         elif (year, month, day) < policy.rrn_reform_date.timetuple()[:3]:
@@ -222,16 +225,17 @@ def _cards(text: str):
             by_start.setdefault(m.start(), []).append(m.group())
     for start, values in by_start.items():
         left = text[max(0, start - 32) : start]
+        shortest = min(values, key=len)
+        values = [v for v in values if not WIDE.search(v[len(shortest) :])]
         valid = [value for value in values if _luhn(value)]
         grouped = [v for v in values if all(len(part) <= 6 for part in re.split("[- ]+", v))]
         if valid:
-            shortest = min(valid, key=len)
-            value = max([shortest, *_without_wide_extension(shortest, grouped)], key=len)
+            value = max([min(valid, key=len), *grouped], key=len)
             separated = re.search("[- ]", value) and not WIDE.search(value)
             supported = separated or _names_card(left)
             yield Finding(Kind.CARD, start, start + len(value), 80 if supported else 60, "card")
         elif grouped:
-            value = max(_without_wide_extension(min(grouped, key=len), grouped), key=len)
+            value = max(grouped, key=len)
             # 다른 번호 이름을 지우고 남은 오른쪽에 카드라는 말이 있어야 한다.
             *_, nearest = OTHER_NUMBER.split(left)
             named = _names_card(nearest)
@@ -245,10 +249,6 @@ def _cards(text: str):
 def _luhn(value: str) -> bool:
     numbers = [int(ch) for ch in value if ch.isdigit()]
     return (sum(numbers[-1::-2]) + sum(LUHN_DOUBLED[n] for n in numbers[-2::-2])) % 10 == 0
-
-
-def _without_wide_extension(shortest: str, values: list[str]) -> list[str]:
-    return [v for v in values if not WIDE.search(v[len(shortest) :])]
 
 
 def _names_card(left: str) -> bool:
@@ -293,10 +293,20 @@ def _judge_account(text: str, finding: Finding, chosen: list[Finding]) -> Findin
     start, end = finding.start, finding.end
     if OTHER_NUMBER.search(text[max(0, start - 10) : start]):
         return None
-    if _has_account_on_left(text, finding, chosen):
-        return finding
+    on_left = _has_account_on_left(text, finding, chosen)
     if " " in text[start:end]:
-        return None  # 띄어 쓴 번호는 앞에 단어가 있어야 한다.
+        # 띄어 쓴 번호는 계좌나 은행 이름, 직전 계좌 뒤에 돈을 옮긴다는 말이 없어야 한다.
+        last = max(text.rfind(word, max(0, start - 32), start) for word in ("입금", "송금", "이체"))
+        names = [
+            max(0, start - 32) + m.start()
+            for m in ACCOUNT_WORDS.finditer(text[max(0, start - 32) : start])
+            if m.group() not in ("입금", "송금", "이체")
+        ]
+        if chosen and chosen[-1].kind is Kind.ACCOUNT and start - chosen[-1].end <= 32:
+            names.append(chosen[-1].end)
+        return finding if on_left and max(names, default=-1) > last else None
+    if on_left:
+        return finding
     if OTHER_NUMBER.search(text[max(0, start - 32) : start]):
         return None
     if ACCOUNT_AFTER.match(text, end):
