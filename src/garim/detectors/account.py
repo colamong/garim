@@ -75,7 +75,7 @@ class AccountDetector:
         # 다른 번호의 이름표가 붙은 번호는 붙잡지 않는다.
         evidence, other_name = _evidence(w), last_other_number_name(w.left)
         close = len(w.left) - OTHER_NAME_REACH
-        if other_name > evidence or (other_name >= 0 and other_name >= close):
+        if other_name >= 0 and other_name >= min(evidence, close):
             return NO
         if isinstance(found, Undecided):
             return found
