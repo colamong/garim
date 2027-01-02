@@ -1,5 +1,5 @@
 {
-  "garim": "0.2.0",
+  "garim": "0.3.0",
   "cpu": "Apple M5 Pro",
   "python": "CPython 3.12.16",
   "platform": "Darwin arm64",
@@ -22,21 +22,21 @@
   "inputs": {
     "typical": {
       "calls": 100000,
-      "p50_ms": 0.2073,
-      "p99_ms": 0.4412,
-      "max_ms": 1.293
+      "p50_ms": 0.2218,
+      "p99_ms": 0.4982,
+      "max_ms": 0.9074
     },
     "alnum": {
       "calls": 100000,
-      "p50_ms": 1.124,
-      "p99_ms": 1.2636,
-      "max_ms": 2.8867
+      "p50_ms": 1.241,
+      "p99_ms": 1.5068,
+      "max_ms": 4.6874
     },
     "number_like": {
       "calls": 10000,
-      "p50_ms": 1.644,
-      "p99_ms": 2.1476,
-      "max_ms": 2.6328
+      "p50_ms": 1.4777,
+      "p99_ms": 1.7283,
+      "max_ms": 2.7048
     }
   }
 }

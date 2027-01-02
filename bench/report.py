@@ -10,7 +10,7 @@ END = "<!-- bench:end -->"
 
 _ROOT = Path(__file__).parent.parent
 RESULTS = _ROOT / "bench" / "results"
-COMPARISON = "rivals-v0.2.0"
+COMPARISON = "rivals-v0.3.0"
 README_PATH = _ROOT / "README.md"
 
 KIND_NAMES = {

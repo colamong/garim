@@ -1,0 +1,1068 @@
+{
+  "test": {
+    "documents": 4000,
+    "clusters": 49,
+    "gold": {
+      "account": 586,
+      "card": 307,
+      "driver_license": 277,
+      "email": 1676,
+      "passport": 597,
+      "phone": 1609,
+      "rrn": 1721
+    },
+    "tools": {
+      "garim": {
+        "version": "0.3.0",
+        "kinds": {
+          "account": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              586,
+              586,
+              586,
+              586
+            ]
+          },
+          "card": {
+            "recall": 0.7655,
+            "precision": 1.0,
+            "f1": 0.8672,
+            "counts": [
+              235,
+              307,
+              235,
+              235
+            ]
+          },
+          "driver_license": {
+            "recall": 0.9061,
+            "precision": 1.0,
+            "f1": 0.9508,
+            "counts": [
+              251,
+              277,
+              251,
+              251
+            ]
+          },
+          "email": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              1676,
+              1676,
+              1676,
+              1676
+            ]
+          },
+          "passport": {
+            "recall": 0.4255,
+            "precision": 1.0,
+            "f1": 0.5969,
+            "counts": [
+              254,
+              597,
+              254,
+              254
+            ]
+          },
+          "phone": {
+            "recall": 1.0,
+            "precision": 0.9951,
+            "f1": 0.9975,
+            "counts": [
+              1609,
+              1609,
+              1609,
+              1617
+            ]
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              1721,
+              1721,
+              1721,
+              1721
+            ]
+          }
+        },
+        "stream": {
+          "common": {
+            "leaked": 1368,
+            "gold_characters": 82777,
+            "rate": 0.0165
+          },
+          "supported": {
+            "leaked": 4819,
+            "gold_characters": 100890,
+            "rate": 0.0478
+          },
+          "first_output_median": 4.0
+        }
+      },
+      "ko-pii": {
+        "version": "1.32.0",
+        "setting": "PARANOID",
+        "kinds": {
+          "account": {
+            "recall": 0.9898,
+            "precision": 1.0,
+            "f1": 0.9949,
+            "counts": [
+              580,
+              586,
+              580,
+              580
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0165
+            ],
+            "garim": "비김"
+          },
+          "card": {
+            "recall": 0.1173,
+            "precision": 1.0,
+            "f1": 0.2099,
+            "counts": [
+              36,
+              307,
+              36,
+              36
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.8158
+            ],
+            "garim": "비김"
+          },
+          "driver_license": {
+            "recall": 0.9061,
+            "precision": 1.0,
+            "f1": 0.9508,
+            "counts": [
+              251,
+              277,
+              251,
+              251
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "email": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              1676,
+              1676,
+              1676,
+              1676
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "passport": {
+            "recall": 0.4992,
+            "precision": 1.0,
+            "f1": 0.6659,
+            "counts": [
+              298,
+              597,
+              298,
+              298
+            ],
+            "garim_minus_this_ci95": [
+              -0.7125,
+              0.2317
+            ],
+            "garim": "비김"
+          },
+          "phone": {
+            "recall": 1.0,
+            "precision": 0.9841,
+            "f1": 0.992,
+            "counts": [
+              1609,
+              1609,
+              1609,
+              1635
+            ],
+            "garim_minus_this_ci95": [
+              -0.003,
+              0.0193
+            ],
+            "garim": "비김"
+          },
+          "rrn": {
+            "recall": 0.6775,
+            "precision": 1.0,
+            "f1": 0.8078,
+            "counts": [
+              1166,
+              1721,
+              1100,
+              1100
+            ],
+            "garim_minus_this_ci95": [
+              0.174,
+              0.2095
+            ],
+            "garim": "이김"
+          }
+        },
+        "stream_whole": {
+          "common": {
+            "leaked": 12689,
+            "gold_characters": 82777,
+            "rate": 0.1533
+          },
+          "supported": {
+            "leaked": 15829,
+            "gold_characters": 100890,
+            "rate": 0.1569
+          },
+          "first_output_median": 219.0
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 12689,
+            "gold_characters": 82777,
+            "rate": 0.1533
+          },
+          "supported": {
+            "leaked": 15829,
+            "gold_characters": 100890,
+            "rate": 0.1569
+          },
+          "first_output_median": 68.0
+        },
+        "stream_pieces": {
+          "common": {
+            "leaked": 82777,
+            "gold_characters": 82777,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 100890,
+            "gold_characters": 100890,
+            "rate": 1.0
+          },
+          "first_output_median": 4.0
+        }
+      },
+      "presidio": {
+        "version": "2.2.366",
+        "setting": "threshold=0.0,leniency=2",
+        "kinds": {
+          "card": {
+            "recall": 0.0,
+            "precision": 0.0,
+            "f1": 0.0,
+            "counts": [
+              0,
+              307,
+              0,
+              5
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              1.0
+            ],
+            "garim": "비김"
+          },
+          "driver_license": {
+            "recall": 0.9061,
+            "precision": 1.0,
+            "f1": 0.9508,
+            "counts": [
+              251,
+              277,
+              251,
+              251
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "email": {
+            "recall": 0.2327,
+            "precision": 1.0,
+            "f1": 0.3775,
+            "counts": [
+              390,
+              1676,
+              390,
+              390
+            ],
+            "garim_minus_this_ci95": [
+              0.4013,
+              0.8922
+            ],
+            "garim": "이김"
+          },
+          "passport": {
+            "recall": 0.4992,
+            "precision": 0.9868,
+            "f1": 0.663,
+            "counts": [
+              298,
+              597,
+              298,
+              302
+            ],
+            "garim_minus_this_ci95": [
+              -0.705,
+              0.2332
+            ],
+            "garim": "비김"
+          },
+          "phone": {
+            "recall": 0.9733,
+            "precision": 0.9949,
+            "f1": 0.984,
+            "counts": [
+              1566,
+              1609,
+              1566,
+              1574
+            ],
+            "garim_minus_this_ci95": [
+              0.0089,
+              0.0185
+            ],
+            "garim": "이김"
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              1721,
+              1721,
+              1721,
+              1721
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          }
+        },
+        "stream_whole": {
+          "common": {
+            "leaked": 30977,
+            "gold_characters": 82777,
+            "rate": 0.3742
+          },
+          "supported": {
+            "leaked": 34032,
+            "gold_characters": 92279,
+            "rate": 0.3688
+          },
+          "first_output_median": 219.0
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 30977,
+            "gold_characters": 82777,
+            "rate": 0.3742
+          },
+          "supported": {
+            "leaked": 34032,
+            "gold_characters": 92279,
+            "rate": 0.3688
+          },
+          "first_output_median": 68.0
+        },
+        "stream_pieces": {
+          "common": {
+            "leaked": 82777,
+            "gold_characters": 82777,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 92279,
+            "gold_characters": 92279,
+            "rate": 1.0
+          },
+          "first_output_median": 4.0
+        }
+      },
+      "pyveil": {
+        "version": "0.4.0",
+        "setting": "LOW,relaxed",
+        "kinds": {
+          "account": {
+            "recall": 0.843,
+            "precision": 0.8665,
+            "f1": 0.8546,
+            "counts": [
+              494,
+              586,
+              487,
+              562
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.3677
+            ],
+            "garim": "비김"
+          },
+          "card": {
+            "recall": 0.1173,
+            "precision": 0.8372,
+            "f1": 0.2057,
+            "counts": [
+              36,
+              307,
+              36,
+              43
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.8313
+            ],
+            "garim": "비김"
+          },
+          "email": {
+            "recall": 0.2327,
+            "precision": 1.0,
+            "f1": 0.3775,
+            "counts": [
+              390,
+              1676,
+              390,
+              390
+            ],
+            "garim_minus_this_ci95": [
+              0.4013,
+              0.8922
+            ],
+            "garim": "이김"
+          },
+          "phone": {
+            "recall": 1.0,
+            "precision": 0.9853,
+            "f1": 0.9926,
+            "counts": [
+              1609,
+              1609,
+              1609,
+              1633
+            ],
+            "garim_minus_this_ci95": [
+              0.0009,
+              0.0109
+            ],
+            "garim": "이김"
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              1721,
+              1721,
+              1721,
+              1721
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          }
+        },
+        "stream_whole": {
+          "common": {
+            "leaked": 29742,
+            "gold_characters": 82777,
+            "rate": 0.3593
+          },
+          "supported": {
+            "leaked": 31097,
+            "gold_characters": 91388,
+            "rate": 0.3403
+          },
+          "first_output_median": 219.0
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 29742,
+            "gold_characters": 82777,
+            "rate": 0.3593
+          },
+          "supported": {
+            "leaked": 31097,
+            "gold_characters": 91388,
+            "rate": 0.3403
+          },
+          "first_output_median": 68.0
+        },
+        "stream_pieces": {
+          "common": {
+            "leaked": 82777,
+            "gold_characters": 82777,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 91388,
+            "gold_characters": 91388,
+            "rate": 1.0
+          },
+          "first_output_median": 4.0
+        }
+      }
+    }
+  },
+  "kdpii": {
+    "documents": 4799,
+    "clusters": 4799,
+    "gold": {
+      "account": 77,
+      "card": 78,
+      "driver_license": 17,
+      "email": 81,
+      "passport": 18,
+      "phone": 124,
+      "rrn": 27
+    },
+    "tools": {
+      "garim": {
+        "version": "0.3.0",
+        "kinds": {
+          "account": {
+            "recall": 0.6104,
+            "precision": 1.0,
+            "f1": 0.7581,
+            "counts": [
+              47,
+              77,
+              47,
+              47
+            ]
+          },
+          "card": {
+            "recall": 0.3333,
+            "precision": 1.0,
+            "f1": 0.5,
+            "counts": [
+              26,
+              78,
+              26,
+              26
+            ]
+          },
+          "driver_license": {
+            "recall": 0.2941,
+            "precision": 1.0,
+            "f1": 0.4545,
+            "counts": [
+              5,
+              17,
+              5,
+              5
+            ]
+          },
+          "email": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              81,
+              81,
+              81,
+              81
+            ]
+          },
+          "passport": {
+            "recall": 0.1667,
+            "precision": 1.0,
+            "f1": 0.2857,
+            "counts": [
+              3,
+              18,
+              3,
+              3
+            ]
+          },
+          "phone": {
+            "recall": 0.9758,
+            "precision": 1.0,
+            "f1": 0.9878,
+            "counts": [
+              121,
+              124,
+              121,
+              121
+            ]
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              27,
+              27,
+              27,
+              27
+            ]
+          }
+        },
+        "stream": {
+          "common": {
+            "leaked": 975,
+            "gold_characters": 5040,
+            "rate": 0.1935
+          },
+          "supported": {
+            "leaked": 1760,
+            "gold_characters": 6646,
+            "rate": 0.2648
+          },
+          "first_output_median": 4
+        }
+      },
+      "ko-pii": {
+        "version": "1.32.0",
+        "setting": "PARANOID",
+        "kinds": {
+          "account": {
+            "recall": 0.7792,
+            "precision": 0.8451,
+            "f1": 0.8108,
+            "counts": [
+              60,
+              77,
+              60,
+              71
+            ],
+            "garim_minus_this_ci95": [
+              -0.1546,
+              0.0533
+            ],
+            "garim": "비김"
+          },
+          "card": {
+            "recall": 0.2179,
+            "precision": 1.0,
+            "f1": 0.3579,
+            "counts": [
+              17,
+              78,
+              7,
+              7
+            ],
+            "garim_minus_this_ci95": [
+              -0.0312,
+              0.2821
+            ],
+            "garim": "비김"
+          },
+          "driver_license": {
+            "recall": 0.2941,
+            "precision": 1.0,
+            "f1": 0.4545,
+            "counts": [
+              5,
+              17,
+              5,
+              5
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "email": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              81,
+              81,
+              81,
+              81
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "passport": {
+            "recall": 0.8333,
+            "precision": 1.0,
+            "f1": 0.9091,
+            "counts": [
+              15,
+              18,
+              15,
+              15
+            ],
+            "garim_minus_this_ci95": [
+              -0.8889,
+              -0.3879
+            ],
+            "garim": "짐"
+          },
+          "phone": {
+            "recall": 1.0,
+            "precision": 0.9762,
+            "f1": 0.988,
+            "counts": [
+              124,
+              124,
+              123,
+              126
+            ],
+            "garim_minus_this_ci95": [
+              -0.0204,
+              0.0206
+            ],
+            "garim": "비김"
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              27,
+              27,
+              27,
+              27
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          }
+        },
+        "stream_whole": {
+          "common": {
+            "leaked": 1085,
+            "gold_characters": 5040,
+            "rate": 0.2153
+          },
+          "supported": {
+            "leaked": 1553,
+            "gold_characters": 6646,
+            "rate": 0.2337
+          },
+          "first_output_median": 24
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 1085,
+            "gold_characters": 5040,
+            "rate": 0.2153
+          },
+          "supported": {
+            "leaked": 1553,
+            "gold_characters": 6646,
+            "rate": 0.2337
+          },
+          "first_output_median": 24
+        },
+        "stream_pieces": {
+          "common": {
+            "leaked": 5040,
+            "gold_characters": 5040,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 6646,
+            "gold_characters": 6646,
+            "rate": 1.0
+          },
+          "first_output_median": 4
+        }
+      },
+      "presidio": {
+        "version": "2.2.366",
+        "setting": "threshold=0.0,leniency=2",
+        "kinds": {
+          "card": {
+            "recall": 0.0128,
+            "precision": 1.0,
+            "f1": 0.0253,
+            "counts": [
+              1,
+              78,
+              1,
+              1
+            ],
+            "garim_minus_this_ci95": [
+              0.3471,
+              0.5895
+            ],
+            "garim": "이김"
+          },
+          "driver_license": {
+            "recall": 0.2941,
+            "precision": 1.0,
+            "f1": 0.4545,
+            "counts": [
+              5,
+              17,
+              5,
+              5
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "email": {
+            "recall": 0.3086,
+            "precision": 1.0,
+            "f1": 0.4717,
+            "counts": [
+              25,
+              81,
+              25,
+              25
+            ],
+            "garim_minus_this_ci95": [
+              0.4098,
+              0.66
+            ],
+            "garim": "이김"
+          },
+          "passport": {
+            "recall": 0.8333,
+            "precision": 1.0,
+            "f1": 0.9091,
+            "counts": [
+              15,
+              18,
+              15,
+              15
+            ],
+            "garim_minus_this_ci95": [
+              -0.8889,
+              -0.3879
+            ],
+            "garim": "짐"
+          },
+          "phone": {
+            "recall": 0.9919,
+            "precision": 1.0,
+            "f1": 0.996,
+            "counts": [
+              123,
+              124,
+              123,
+              123
+            ],
+            "garim_minus_this_ci95": [
+              -0.0215,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              27,
+              27,
+              27,
+              27
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          }
+        },
+        "stream_whole": {
+          "common": {
+            "leaked": 2594,
+            "gold_characters": 5040,
+            "rate": 0.5147
+          },
+          "supported": {
+            "leaked": 2803,
+            "gold_characters": 5459,
+            "rate": 0.5135
+          },
+          "first_output_median": 24
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 2594,
+            "gold_characters": 5040,
+            "rate": 0.5147
+          },
+          "supported": {
+            "leaked": 2803,
+            "gold_characters": 5459,
+            "rate": 0.5135
+          },
+          "first_output_median": 24
+        },
+        "stream_pieces": {
+          "common": {
+            "leaked": 5040,
+            "gold_characters": 5040,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 5459,
+            "gold_characters": 5459,
+            "rate": 1.0
+          },
+          "first_output_median": 4
+        }
+      },
+      "pyveil": {
+        "version": "0.4.0",
+        "setting": "LOW,relaxed",
+        "kinds": {
+          "account": {
+            "recall": 0.3247,
+            "precision": 0.9091,
+            "f1": 0.4785,
+            "counts": [
+              25,
+              77,
+              20,
+              22
+            ],
+            "garim_minus_this_ci95": [
+              0.1658,
+              0.3973
+            ],
+            "garim": "이김"
+          },
+          "card": {
+            "recall": 0.0897,
+            "precision": 0.5833,
+            "f1": 0.1556,
+            "counts": [
+              7,
+              78,
+              7,
+              12
+            ],
+            "garim_minus_this_ci95": [
+              0.2212,
+              0.4565
+            ],
+            "garim": "이김"
+          },
+          "email": {
+            "recall": 0.3086,
+            "precision": 1.0,
+            "f1": 0.4717,
+            "counts": [
+              25,
+              81,
+              25,
+              25
+            ],
+            "garim_minus_this_ci95": [
+              0.4098,
+              0.66
+            ],
+            "garim": "이김"
+          },
+          "phone": {
+            "recall": 0.9839,
+            "precision": 1.0,
+            "f1": 0.9919,
+            "counts": [
+              122,
+              124,
+              122,
+              122
+            ],
+            "garim_minus_this_ci95": [
+              -0.0138,
+              0.0
+            ],
+            "garim": "비김"
+          },
+          "rrn": {
+            "recall": 1.0,
+            "precision": 1.0,
+            "f1": 1.0,
+            "counts": [
+              27,
+              27,
+              27,
+              27
+            ],
+            "garim_minus_this_ci95": [
+              0.0,
+              0.0
+            ],
+            "garim": "비김"
+          }
+        },
+        "stream_whole": {
+          "common": {
+            "leaked": 2490,
+            "gold_characters": 5040,
+            "rate": 0.494
+          },
+          "supported": {
+            "leaked": 3290,
+            "gold_characters": 6227,
+            "rate": 0.5283
+          },
+          "first_output_median": 24
+        },
+        "stream_overlap": {
+          "common": {
+            "leaked": 2490,
+            "gold_characters": 5040,
+            "rate": 0.494
+          },
+          "supported": {
+            "leaked": 3290,
+            "gold_characters": 6227,
+            "rate": 0.5283
+          },
+          "first_output_median": 24
+        },
+        "stream_pieces": {
+          "common": {
+            "leaked": 5040,
+            "gold_characters": 5040,
+            "rate": 1.0
+          },
+          "supported": {
+            "leaked": 6227,
+            "gold_characters": 6227,
+            "rate": 1.0
+          },
+          "first_output_median": 4
+        }
+      }
+    }
+  }
+}

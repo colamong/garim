@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "garim"
-version = "0.2.0"
+version = "0.3.0"
 description = "Mask Korean personal data and secrets in LLM input and streaming output"
 readme = "README.md"
 requires-python = ">=3.11"
