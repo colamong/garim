@@ -62,7 +62,14 @@ _ANTHROPIC_EVENTS = frozenset(
 )
 # LiteLLM이 다른 API의 생각을 Responses로 바꾸며 encrypted_content에 넣은 JSON 평문.
 _PLAIN_JSON = re.compile(r"(litellm_enc:[^;]*;)?(?=[\[{])")
-_RESPONSE_ENDS = ("response.completed", "response.incomplete", "response.failed")
+_RESPONSE_ENDS = ("response.completed", "response.incomplete")
+_RESPONSE_ERRORS = ("response.failed", "error")
+# 도구에 넘기는 JSON이 놓인 칸. `_OBJECT`는 이미 객체로 풀린 것을 가리키는 이름이다.
+_OBJECT = "{}"
+_ARGUMENTS = ("arguments", "partial_json", _OBJECT)
+_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))", re.DOTALL)
+_CUT_ESCAPE = re.compile(r"(?<!\\)(?:\\\\)*(\\(?:u[0-9a-fA-F]{0,3})?)\Z")
+_QUOTE_OR_LABEL = re.compile(r'\\.?|"|-?\[[^\[\]",]*[가-힣][^\[\]",]*\]', re.DOTALL)
 
 
 class GarimGuardrail(CustomGuardrail):
@@ -85,20 +92,25 @@ class GarimGuardrail(CustomGuardrail):
             super().__init__(supported_event_hooks=modes, **params)
         except ValueError as error:
             raise RuntimeError(f"garim cannot start: {error}") from error
+        if not any(self._event_hook_is_event_type(mode) for mode in modes):
+            raise RuntimeError("garim cannot start: mode is empty")
 
     async def async_pre_call_hook(
         self, user_api_key_dict: Any, cache: Any, data: dict, call_type: str
     ) -> dict:
         body = {key: data[key] for key in _BODY if key in data}
+        if any(_has_tokens(body.get(key)) for key in ("prompt", "input")):
+            message = "garim cannot mask token ids, send text instead"
+            raise GuardrailRaisedException(self.guardrail_name, message)
         # 긴 대화는 수백 ms까지 걸린다. 그동안 다른 요청이 멈추지 않게 한다.
-        await asyncio.to_thread(_rewrite, body, self._mask)
+        await asyncio.to_thread(_rewrite, body, _whole(self.policy))
         data.update(body)
         return data
 
     async def async_post_call_success_hook(
         self, data: dict, user_api_key_dict: Any, response: Any
     ) -> Any:
-        await asyncio.to_thread(_rewrite, response, self._mask)
+        await asyncio.to_thread(_rewrite, response, _whole(self.policy))
         return response
 
     async def async_post_call_streaming_iterator_hook(
@@ -118,8 +130,91 @@ class GarimGuardrail(CustomGuardrail):
         """관리 화면의 가드레일 시험이 부른다. 요청과 응답은 위의 훅이 가린다."""
         return {**inputs, "texts": [mask(t, self.policy).text for t in inputs.get("texts", [])]}
 
-    def _mask(self, path: Path, text: str) -> str:
-        return mask(text, self.policy).text
+
+class _ArgumentsMasker:
+    """도구에 넘기는 JSON 문자열을 JSON으로 읽히게 가린다. 쓰는 법은 `StreamMasker`와 같다.
+
+    `\\u0040`처럼 적은 글자는 풀어서 본다. 따옴표 없는 숫자를 가린 자리에는 따옴표를 붙인다.
+    """
+
+    def __init__(self, policy: Policy) -> None:
+        self._masker = StreamMasker(policy)
+        self._cut = ""  # 조각 끝에서 잘린 이스케이프
+        self._minus = ""  # 문자열 밖의 음수 부호. 뒤의 숫자가 가려지면 함께 뺀다.
+        self._quoted = self._escaped = False  # 내보낸 글의 끝이 문자열 안인지, `\\` 바로 뒤인지
+
+    def feed(self, text: str) -> str:
+        text = self._cut + text
+        cut = _CUT_ESCAPE.search(text)
+        end = cut.start(1) if cut else len(text)
+        self._cut = text[end:]
+        return self._quote(self._masker.feed(_ESCAPE.sub(_unescape, text[:end])).text)
+
+    def finish(self) -> str:
+        rest = self._masker.feed(self._cut).text + self._masker.finish().text
+        return self._quote(rest) + self._minus
+
+    def _quote(self, text: str) -> str:
+        text = self._minus + text
+        skipped = text[:1] if self._escaped else ""
+        self._escaped = self._escaped and not text
+
+        def replace(found: re.Match[str]) -> str:
+            token = found[0]
+            if token == '"':
+                self._quoted = not self._quoted
+            elif token == "\\":
+                self._escaped = True
+            elif token[-1] == "]" and not self._quoted:
+                return f'"{token.removeprefix("-")}"'
+            return token
+
+        quoted = skipped + _QUOTE_OR_LABEL.sub(replace, text[len(skipped) :])
+        self._minus = "-" if quoted.endswith("-") and not self._quoted else ""
+        return quoted.removesuffix(self._minus)
+
+
+class _TextMasker:
+    """`StreamMasker`에서 글만 받는다."""
+
+    def __init__(self, policy: Policy) -> None:
+        self._masker = StreamMasker(policy)
+
+    def feed(self, text: str) -> str:
+        return self._masker.feed(text).text
+
+    def finish(self) -> str:
+        return self._masker.finish().text
+
+
+def _masker(path: Path, policy: Policy) -> _ArgumentsMasker | _TextMasker:
+    return (_ArgumentsMasker if path[-1] in _ARGUMENTS else _TextMasker)(policy)
+
+
+def _whole(policy: Policy) -> Replace:
+    """한 번에 온 글을 가리는 함수."""
+
+    def replace(path: Path, text: str) -> str:
+        masker = _masker(path, policy)
+        return masker.feed(text) + masker.finish()
+
+    return replace
+
+
+def _unescape(found: re.Match[str]) -> str:
+    """풀어도 JSON이 깨지지 않는 글자만 푼다."""
+    if found[2]:
+        return "/" if found[2] == "/" else found[0]
+    char = chr(int(found[1], 16))
+    keep = char < " " or char in '"\\' or "\ud800" <= char <= "\udfff"
+    return found[0] if keep else char
+
+
+def _has_tokens(value: Any) -> bool:
+    """글 대신 토큰 번호가 든 목록인지."""
+    if not isinstance(value, list):
+        return False
+    return any(isinstance(item, int) or _has_tokens(item) for item in value)
 
 
 class _Stream:
@@ -129,7 +224,8 @@ class _Stream:
         self._policy = policy
         self._guardrail_name = guardrail_name
         # 자리마다 가리는 중인 글과, 붙잡은 글을 담아 보낼 조각을 만드는 함수.
-        self._open: dict[Path, tuple[StreamMasker, Callable[[str], Any]]] = {}
+        self._open: dict[Path, tuple[_ArgumentsMasker | _TextMasker, Callable[[str], Any]]] = {}
+        self._mask = _whole(policy)
         self._bytes = b""  # 아직 다 오지 않은 SSE 이벤트
         self._added = 0  # 끼워 넣은 Responses 이벤트 수
 
@@ -151,16 +247,13 @@ class _Stream:
         """`prefix`로 시작하는 자리를 닫고 남은 글을 조각으로 내보낸다."""
         for path in [path for path in self._open if path[: len(prefix)] == prefix]:
             masker, tail = self._open.pop(path)
-            if rest := masker.finish().text:
+            if rest := masker.finish():
                 yield tail(rest)
 
     def _feed(self, path: Path, text: str, tail: Callable[[str], Any]) -> str:
-        masker = self._open[path][0] if path in self._open else StreamMasker(self._policy)
+        masker = self._open[path][0] if path in self._open else _masker(path, self._policy)
         self._open[path] = masker, tail
-        return masker.feed(text).text
-
-    def _mask(self, path: Path, text: str) -> str:
-        return mask(text, self._policy).text
+        return masker.feed(text)
 
     def _refusal(self, shape: str) -> GuardrailRaisedException:
         """모르는 형태는 가렸다고 볼 수 없어 보내지 않는다. 메시지에 원문을 적지 않는다."""
@@ -179,7 +272,7 @@ class _Stream:
                 return self._mask(path, text)
             masked = self._feed(path, text, lambda rest: tail(path, rest))
             if any(path[: len(prefix)] == prefix for prefix in ended):
-                masked += self._open.pop(path)[0].finish().text
+                masked += self._open.pop(path)[0].finish()
             return masked
 
         _rewrite(item, replace)
@@ -219,6 +312,8 @@ class _Stream:
         signed = event.get("delta", {}).get("type") == "signature_delta"
         if signed or event["type"] == "content_block_stop":
             yield from self.finish((index,))
+        elif event["type"] == "error":
+            self._open.clear()
         _rewrite(event, replace)
         yield _sse(event)
 
@@ -226,10 +321,11 @@ class _Stream:
         stem, _, phase = event.type.rpartition(".")
         place = [getattr(event, f"{at}_index", None) for at in ("output", "content", "summary")]
         slot = (stem, *place)
+        at = (*slot, "arguments" if stem.endswith("_arguments") else "text")
 
         def replace(path: Path, text: str) -> str:
             if phase == "delta" and path == ("delta",):
-                return self._feed(slot, text, lambda rest: event.model_copy(update={"delta": rest}))
+                return self._feed(at, text, lambda rest: event.model_copy(update={"delta": rest}))
             return self._mask(path, text)
 
         number = getattr(event, "sequence_number", None)
@@ -239,6 +335,8 @@ class _Stream:
             rest = self.finish(slot)
         elif event.type in _RESPONSE_ENDS:
             rest = self.finish()
+        elif event.type in _RESPONSE_ERRORS:
+            self._open.clear()
         for added in rest:
             if number is not None:
                 added.sequence_number = number + self._added
@@ -280,7 +378,9 @@ def _rewrite(node: Any, replace: Replace, path: Path = (), seen: set[int] | None
             # 원문 토큰이 그대로 들어 있고, 가린 글과는 맞지 않는다.
             new = [] if isinstance(value, list) else None
         elif key in ("input", "args", "arguments") and isinstance(value, dict):
-            new = _mask_json(value, lambda text, at=(*path, key): replace(at, text))
+            # JSON으로 펴서 가리면 키가 번호의 이름표가 된다.
+            raw = json.dumps(value, ensure_ascii=False)
+            new = json.loads(replace((*path, key, _OBJECT), raw))
         else:
             place = _index(value, key) if isinstance(node, list) else key
             _rewrite(value, replace, (*path, place), seen)
@@ -308,17 +408,6 @@ def _is_opaque(key: str | int, value: Any, kind: Any) -> bool:
         or (key == "delta" and kind == "response.audio.delta")
         or (key in ("url", "image_url") and value.startswith("data:"))
     )
-
-
-def _mask_json(value: dict, masked: Callable[[str], str]) -> dict:
-    """도구에 넘기는 객체. JSON으로 펴서 가리면 키가 번호의 이름표가 된다."""
-    raw = json.dumps(value, ensure_ascii=False)
-    try:
-        return json.loads(masked(raw))
-    except ValueError:
-        # 따옴표 없는 숫자를 가리면 JSON이 깨진다. 숫자를 글로 바꿔 다시 가린다.
-        quoted = json.loads(raw, parse_int=str, parse_float=str)
-        return json.loads(masked(json.dumps(quoted, ensure_ascii=False)))
 
 
 def _index(value: Any, position: int) -> int:

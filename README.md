@@ -105,8 +105,9 @@ LiteLLM 1.116.0의 `/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/
 
 - **로그:** 가드레일은 클라이언트와 LLM에 가는 글을 가립니다. LiteLLM이 따로 남기는 로그에는 원문이 들어갈 수 있습니다. `/v1/chat/completions`의 로그는 가려지지만 나머지 세 경로의 로그에는 원문이 남았습니다. 로그를 쓰면 `litellm_settings`에 `turn_off_message_logging: true`를 넣으세요. 그래도 `/v1/completions` 로그의 부가 정보(`hidden_params`)에는 응답 원문이 남았으니, 쓰는 로그를 직접 확인하세요.
 - **보지 않는 것:** 이미지·음성·파일, `user`와 `metadata`, 도구 정의. 실시간(realtime), A2A, MCP, 패스스루 경로.
-- **거부하는 것:** Gemini의 `streamGenerateContent`처럼 형태를 모르는 스트림은 그대로 흘리지 않고 오류로 끝냅니다. 같은 모델을 `/v1/chat/completions`로 부르면 됩니다.
-- **도구 호출:** 도구는 실제 값 대신 `[이메일]` 같은 표식을 받습니다. 입력만 가리려면 `mode: pre_call`로 쓰세요.
+- **거부하는 것:** 글 대신 토큰 번호를 담은 `prompt`와 `input`. LangChain의 `OpenAIEmbeddings`는 `check_embedding_ctx_length=False`로 글을 보내게 하세요. Gemini의 `streamGenerateContent`처럼 형태를 모르는 스트림은 그대로 흘리지 않고 오류로 끝냅니다. 같은 모델을 `/v1/chat/completions`로 부르면 됩니다.
+- **도구 호출:** 도구는 실제 값 대신 `[이메일]` 같은 표식을 받습니다. 따옴표 없는 숫자를 가리면 표식에 따옴표를 붙여, JSON은 그대로 읽히고 그 값만 글로 바뀝니다. 입력만 가리려면 `mode: pre_call`로 쓰세요.
+- **오류 메시지:** LLM 제공사가 보낸 오류 문구는 보지 않습니다. 입력을 가렸다면 제공사가 되돌려 주는 입력도 가려져 있습니다. `mode: post_call`만 쓰면 오류 문구에 입력 원문이 들어갈 수 있습니다.
 - **`logprobs`:** 원문 토큰이 들어 있어 지웁니다.
 - **서명된 생각:** Anthropic의 생각 블록을 가리면 서명과 내용이 어긋납니다. 그 블록을 다음 요청에 다시 보내면 거부될 수 있습니다.
 

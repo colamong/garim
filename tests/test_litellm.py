@@ -88,6 +88,7 @@ def test_proxy_finds_the_class_by_its_dotted_path(tmp_path):
     "params",
     [
         {"event_hook": "during_call"},
+        {"event_hook": []},
         {"event_hook": ["pre_call", "logging_only"]},
         {"run_in_parallel": True},
         {"scan_raw_request": True},
@@ -165,7 +166,6 @@ def test_request_settings_and_binary_content_are_untouched():
             },
             {"role": "tool", "tool_call_id": PHONE, "content": "확인"},
         ],
-        "input": [1, 2, 3],
     }
     before = json.loads(json.dumps(data))
     assert pre_call(data) == before
@@ -200,7 +200,85 @@ def test_tool_input_objects_are_masked_with_their_keys_as_context():
     assert block["input"]["계좌번호"] == "[계좌번호]"
     assert block["input"]["card"] == "[카드번호]"
     assert block["input"]["id"] == "[전화번호]"
-    assert str(block["input"]["count"]) == "3"
+    assert block["input"]["count"] == 3
+
+
+@pytest.mark.parametrize("field", ["prompt", "input"])
+@pytest.mark.parametrize("tokens", [[123, 456], [[123, 456]], ["글", [123]]])
+def test_token_ids_are_refused_because_they_cannot_be_read(field, tokens):
+    with pytest.raises(GuardrailRaisedException):
+        pre_call({field: tokens})
+
+
+# 도구 호출 인자. 객체를 한 번에 가린 결과와 스트림의 결과가 같아야 한다.
+
+CARD = 4111111111111111
+TOOL_VALUES = [
+    CARD,
+    [CARD, CARD],
+    -CARD,
+    0.5,
+    3,
+    None,
+    True,
+    EMAIL,
+    PHONE,
+    f"a\n{PHONE}",
+    "😀",
+    '"\\',
+    {},
+]
+
+
+def random_arguments(rng):
+    """LLM이 쓸 수 있는 여러 표기의 JSON."""
+    keys = ["card", "계좌번호", "to", PHONE, 'q"']
+    value = {key: rng.choice(TOOL_VALUES) for key in rng.sample(keys, rng.randint(1, 5))}
+    value["nested"] = [dict(value), rng.choice(TOOL_VALUES)]
+    raw = json.dumps(value, ensure_ascii=rng.random() < 0.5, indent=rng.choice([None, 1]))
+    return raw.replace("@", r"\u0040") if rng.random() < 0.5 else raw
+
+
+@pytest.mark.parametrize("seed", range(300))
+def test_tool_arguments_stay_valid_json_however_they_are_written_or_split(seed):
+    rng = Random(seed)
+    raw = random_arguments(rng)
+    request = {"input": [{"type": "function_call", "arguments": raw}]}
+    masked = pre_call(request)["input"][0]["arguments"]
+    plain = json.dumps(json.loads(masked), ensure_ascii=False)
+    assert PHONE not in plain
+    assert EMAIL not in plain
+    assert f" {CARD}" not in plain
+
+    parts = [chunk(tool_calls=call(part)) for part in random_splits(raw, rng)]
+    received = stream([*parts, chunk(finish="tool_calls")])
+    assert joined(received, "arguments") == masked
+
+
+def test_tool_arguments_keep_everything_that_is_not_masked():
+    raw = (
+        r'{ "card":4111111111111111,"n" : 1.50, "s":"\ud83d\ude00 \u0022 \u005c \u0001 \/", "a":[]}'
+    )
+    request = {"input": [{"type": "function_call", "arguments": raw}]}
+    masked = pre_call(request)["input"][0]["arguments"]
+    assert masked == raw.replace("4111111111111111", '"[카드번호]"').replace(r"\/", "/")
+
+
+def test_korean_written_as_escapes_still_names_the_number():
+    raw = json.dumps({"계좌번호": "110000000001"})
+    assert "계좌" not in raw
+    request = {"input": [{"type": "function_call", "arguments": raw}]}
+    assert json.loads(pre_call(request)["input"][0]["arguments"]) == {"계좌번호": "[계좌번호]"}
+
+
+def test_tool_arguments_keep_streaming():
+    parts = [
+        chunk(tool_calls=call(part)) for part in ['{"text": "', "안녕하세요. ", "반갑습니다. "]
+    ]
+    received = stream(parts)
+    assert [joined([item], "arguments") for item in received[:3]] == [
+        *('{"text": "', "안녕하세요. ", "반갑습니다. ")
+    ]
 
 
 # 한 번에 오는 응답
@@ -585,6 +663,15 @@ def test_anthropic_error_event_is_masked_and_ping_passes():
     assert received[1]["error"]["message"] == "bad [이메일]"
 
 
+def test_held_text_is_dropped_when_anthropic_reports_an_error():
+    delta = {"type": "text_delta", "text": WORD}
+    error = {"type": "error", "error": {"type": "overloaded_error", "message": "retry"}}
+    events = [{"type": "content_block_delta", "index": 0, "delta": delta}, error]
+    received = parse(stream([sse(event) for event in events]))
+    assert [event["type"] for event in received] == ["content_block_delta", "error"]
+    assert received[0]["delta"]["text"] == ""
+
+
 # Responses 스트림
 
 
@@ -631,6 +718,19 @@ def test_responses_stream_equals_batch(seed):
             field = next(f for f in ("text", "arguments", "input") if hasattr(item, f))
             assert deltas.get(stem, "") == getattr(item, field)
     assert received[-1].response.output[0].content[0].text == mask(TEXT).text
+
+
+@pytest.mark.parametrize("kind", ["response.failed", "error"])
+def test_held_text_is_dropped_when_responses_report_an_error(kind):
+    at = {"item_id": "item", "output_index": 0, "content_index": 0}
+    delta = event("response.output_text.delta", **at, delta=WORD)
+    if kind == "error":
+        failure = event(kind, code="server_error", message="retry", param=None, sequence_number=1)
+    else:
+        response = {"id": "resp_1", "created_at": 1, "output": [], "status": "failed"}
+        failure = event(kind, response=response)
+    received = stream([delta, failure])
+    assert [item.type for item in received] == ["response.output_text.delta", kind]
 
 
 def test_responses_audio_and_image_bytes_are_untouched():
