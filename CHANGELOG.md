@@ -1,10 +1,12 @@
 # 변경 이력
 
-## 0.3.0 (2027-01-02)
+## 배포 전
 
 **새로 생긴 것**
 
 - LiteLLM proxy 가드레일 `garim.litellm.GarimGuardrail`. 입력과 응답을 가리고, 스트리밍 응답은 모으지 않습니다. `pip install 'garim[litellm]'`로 설치합니다.
+
+## 0.3.0 (2027-01-02)
 
 **새로 가리는 것**
 
