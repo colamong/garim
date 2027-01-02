@@ -6,7 +6,18 @@
 
 import re
 
-from garim.detectors.base import NO, WAIT, Answer, Hit, NumberMatcher, Shape, Window, digits
+from garim.detectors.base import (
+    NO,
+    SEPARATOR,
+    WAIT,
+    Answer,
+    Hit,
+    NumberMatcher,
+    Shape,
+    Window,
+    digits,
+    is_separated,
+)
 from garim.detectors.context import (
     FollowingWords,
     any_word,
@@ -19,15 +30,13 @@ MISTYPED_SCORE = 60
 PLAIN_SCORE = 60
 SUPPORTED_SCORE = 80
 
-_SEPARATOR = "[- ]?"
-
 
 def _card(prefix: Shape, prefix_length: int, *groups: int) -> NumberMatcher:
     """앞자리로 시작하고 `groups`대로 묶인 번호. 첫 묶음은 앞자리를 포함한다."""
     first, *rest = groups
     shape = [*prefix, *digits(first - prefix_length)]
     for size in rest:
-        shape += [_SEPARATOR, *digits(size)]
+        shape += [*SEPARATOR, *digits(size)]
     return NumberMatcher({"card": shape})
 
 
@@ -94,8 +103,7 @@ class CardDetector:
         length = max(valid_length, grouped_length)
         if not valid_length:
             return _match_mistyped(w, length) if length else NO
-        is_separated = not w.text[:length].isdigit()
-        is_supported = is_separated or _name_before(w.left) >= 0
+        is_supported = is_separated(w.text[:length]) or _name_before(w.left) >= 0
         return Hit(length, SUPPORTED_SCORE if is_supported else PLAIN_SCORE, "card")
 
 

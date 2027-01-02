@@ -39,6 +39,16 @@ LABEL = "[계좌번호]"
         ("계좌이체 확인 482019375612", f"계좌이체 확인 {LABEL}", [60]),
         ("계좌 110-000-000001입니다.", f"계좌 {LABEL}입니다.", [70]),
         ("계좌 １１０－０００－０００００１", f"계좌 {LABEL}", [70]),
+        ("계좌 110 000 000001", f"계좌 {LABEL}", [70]),
+        ("계좌  110  000  000001", f"계좌  {LABEL}", [60]),
+        ("계좌 110 - 000 - 000001", f"계좌 {LABEL}", [70]),
+        ("국민은행 000000 00 000001 홍길동", f"국민은행 {LABEL} 홍길동", [70]),
+        ("농협 301 0000 0000 01입니다", f"농협 {LABEL}입니다", [70]),
+        ("계좌 110-000-000001, 110 000 000002", f"계좌 {LABEL}, {LABEL}", [70, 70]),
+        ("계좌이체 거래번호 110 000 000001", "계좌이체 거래번호 110 000 000001", []),
+        ("입금 2026 12 26 1500000", "입금 2026 12 26 1500000", []),
+        ("입금 300 000원", "입금 300 000원", []),
+        ("송금 1 000 000 000원", "송금 1 000 000 000원", []),
     ],
 )
 def test_masking(text, expected, scores):
@@ -65,7 +75,8 @@ ACCOUNT_ONLY = Policy(kinds=frozenset({Kind.ACCOUNT}))
 @pytest.mark.parametrize(
     "number",
     [
-        "110 000 000001",
+        "110   000   000001",
+        "1100 00 000001",
         "110.000.000001",
         "110--000-000001",
         "A110-000-000001",
@@ -180,3 +191,15 @@ def test_number_is_held_only_while_it_can_still_be_an_account():
     assert masker.feed("110000000001").text == ""
     assert masker.feed(" ").text == ""
     assert masker.feed("완료").text == "110000000001 완료"
+
+
+@pytest.mark.parametrize("text", ["보내실 곳은 110 000 000001", "110 000 000001 신한은행"])
+def test_spaced_number_needs_a_word_before_it(text):
+    assert mask(text).text == text
+
+
+def test_ordinary_numbers_with_spaces_are_not_held():
+    """띄어 쓴 계좌는 앞에 단어가 있을 때만 기다린다."""
+    masker = StreamMasker(ACCOUNT_ONLY)
+
+    assert masker.feed("참석자 110 ").text == "참석자 110 "

@@ -2,7 +2,18 @@
 
 from datetime import date
 
-from garim.detectors.base import DIGITS, NO, Answer, Hit, NumberMatcher, Undecided, Window, digits
+from garim.detectors.base import (
+    DIGITS,
+    NO,
+    SEPARATOR,
+    Answer,
+    Hit,
+    NumberMatcher,
+    Undecided,
+    Window,
+    digits,
+    is_separated,
+)
 from garim.model import MAX_SCORE, Kind, Policy
 
 CONTEXT_WORDS = (
@@ -29,7 +40,7 @@ _MATCHER = NumberMatcher(
             *digits(2),
             [["0", "[1-9]"], ["1", "[0-2]"]],
             [["0", "[1-9]"], ["[12]", "[0-9]"], ["3", "[01]"]],
-            "[- ]?",
+            *SEPARATOR,
             "[1-8]",
             *digits(6),
         ]
@@ -52,7 +63,7 @@ class RrnDetector:
             return NO
 
         score = VALID_DATE
-        if len(value) > len(number):
+        if is_separated(value):
             score += SEPARATOR_BONUS
         if any(word in w.left for word in CONTEXT_WORDS):
             score += CONTEXT_BONUS

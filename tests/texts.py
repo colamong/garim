@@ -4,7 +4,10 @@ from random import Random
 
 from tests import fakes
 
-SEPARATORS = ["-", "-", " ", " ", ".", "", "", "–", "\u00a0", "--", ")", ") ", "\t", "\n", ","]
+SEPARATORS = [
+    *["-", "-", "-", " ", " ", " ", ".", "", "", "–", "\u00a0", "--", ")", ") ", "\t", "\n", ","],
+    *["  ", " - ", "- ", " -", "   ", "-  "],
+]
 GLUE = ["", "", "", " ", " ", ",", "-", ".", "\n", "\t", "(", ")", "+", ":", "=", "/", "A", "_"]
 WORDS = [
     *["주민번호 ", "주민등록번호: ", "외국인등록번호 ", "외국인번호 ", "생년월일 ", "주민", "번호"],
@@ -46,6 +49,7 @@ WORDS = [
 ]
 PHONE_AREAS = ["010", "011", "019", "02", "031", "064", "070", "0507", "050", "012", "080"]
 PHONE_LEADS = ["", "", "", "(", "\\u002B82-", "+82", "+82-", "+82 ", "+", "82"]
+PHONE_LEADS += ["0082-", "0082 ", "0082", "+82 (0)", "+82(0) ", "+82-0", "0082 - (0)"]
 
 
 def _digits(rng: Random, count: int) -> str:
@@ -60,7 +64,7 @@ def _rrn(rng: Random) -> str:
 def _phone(rng: Random) -> str:
     lead = rng.choice(PHONE_LEADS)
     area = rng.choice(PHONE_AREAS)
-    if lead.startswith(("+", "\\")) and rng.random() < 0.8:
+    if lead.startswith(("+", "\\", "0082")) and rng.random() < 0.8:
         area = area[1:]
     middle = _digits(rng, rng.choice([3, 4, 4, 4, 5]))
     last = _digits(rng, rng.choice([4, 4, 4, 4, 3, 5]))

@@ -18,9 +18,10 @@ ESCAPED_PLUS = "\0" * 5 + "\ue000"  # JSON에서 `\u002B`로 적은 `+`
 WORD_START = "(?<![0-9A-Za-z])"
 BEFORE = rf"{WORD_START}(?<![0-9][-.])"
 AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
-S = "[-. ]?"
+G = "(?:| |  | ?- ?)"  # 번호의 묶음 사이
+S = rf"(?:\.|{G})"
 
-RRN = re.compile(rf"{BEFORE}(\d\d)(\d\d)(\d\d)([- ]?)([1-8])(\d{{5}})(\d){AFTER}", re.ASCII)
+RRN = re.compile(rf"{BEFORE}(\d\d)(\d\d)(\d\d)({G})([1-8])(\d{{5}})(\d){AFTER}", re.ASCII)
 RRN_WORDS = re.compile("(?:주민|주민등록|외국인|외국인등록) ?번호|생년월일")
 
 PHONE_FORMS = [
@@ -34,7 +35,8 @@ PHONES = [
     (
         rule,
         re.compile(
-            rf"{BEFORE}(?:\(0(?:{area})\)|0(?:{area})\)|0(?:{area})|(?:\+|{ESCAPED_PLUS})82{S}(?:{area}))"
+            rf"{BEFORE}(?:\(0(?:{area})\)|0(?:{area})\)|0(?:{area})"
+            rf"|(?:(?:\+|{ESCAPED_PLUS})82{S}|0082(?:\.|  ?| ?- ?))(?:\(0\){S}|0?)(?:{area}))"
             rf"{S}{exchange}{S}\d{{4}}{AFTER}",
             re.ASCII,
         ),
@@ -53,7 +55,7 @@ CARD_GROUPS = {
     r"9\d{3}": [(4, 4, 4)],
 }
 CARDS = [
-    re.compile(BEFORE + first + "".join(rf"[- ]?\d{{{n}}}" for n in rest) + AFTER, re.ASCII)
+    re.compile(BEFORE + first + "".join(rf"{G}\d{{{n}}}" for n in rest) + AFTER, re.ASCII)
     for first, groups in CARD_GROUPS.items()
     for rest in groups
 ]
@@ -85,6 +87,10 @@ BANK_GROUPS = re.compile(
     r"|\d{3}-\d{6}-\d{5}|\d{3}-\d{4}-\d{4}-\d\d",
     re.ASCII,
 )
+SPACED_ACCOUNTS = [
+    re.compile(BEFORE + G.join(rf"\d{{{n}}}" for n in sizes) + AFTER, re.ASCII)
+    for sizes in [(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6), (4, 2, 7), (3, 6, 5), (3, 4, 4, 2)]
+]
 LINK = r"번?[은는이가을를도의]? ?\(?"
 BANKS_AFTER = "|".join(
     word for word in ACCOUNT_WORDS.pattern.split("|") if word not in ("입금", "송금", "이체")
@@ -99,7 +105,7 @@ PASSPORT = re.compile(
     rf"{BEFORE}(?:[A-Z]\d{{8}}|[A-Z]\d{{3}}[A-Z]\d{{4}}|[A-Z]{{2}}\d{{7}}){AFTER}", re.ASCII
 )
 PASSPORT_AFTER = re.compile(rf"{LINK}(?:여권|(?i:passport))")
-LICENSE = re.compile(rf"{BEFORE}(?:1[1-9]|2[0-8])[- ]?\d\d[- ]?\d{{6}}[- ]?\d\d{AFTER}", re.ASCII)
+LICENSE = re.compile(rf"{BEFORE}(?:1[1-9]|2[0-8]){G}\d\d{G}\d{{6}}{G}\d\d{AFTER}", re.ASCII)
 LUHN_DOUBLED = (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)
 
 
@@ -188,7 +194,7 @@ def _rrns(text: str, policy: Policy):
             expected = (expected + 2) % 10
 
         score = 40
-        score += 20 if separator else 0
+        score += 20 if separator.strip() or separator == " " else 0
         score += 30 if RRN_WORDS.search(text[max(0, m.start() - 32) : m.start()]) else 0
         if int(check) == expected:
             score += 20
@@ -200,7 +206,7 @@ def _rrns(text: str, policy: Policy):
 def _phones(text: str):
     for rule, pattern in PHONES:
         for m in _matches(pattern, text):
-            separated = re.search("[-. ()]", m.group())
+            separated = re.search("[-. ()]", m.group()) and "  " not in m.group()
             yield Finding(Kind.PHONE, m.start(), m.end(), 80 if separated else 60, rule)
 
 
@@ -213,10 +219,11 @@ def _cards(text: str):
     for start, values in by_start.items():
         left = text[max(0, start - 32) : start]
         valid = [value for value in values if _luhn(value)]
-        grouped = [v for v in values if all(len(part) <= 6 for part in re.split("[- ]", v))]
+        grouped = [v for v in values if all(len(part) <= 6 for part in re.split("[- ]+", v))]
         if valid:
             value = max([min(valid, key=len), *grouped], key=len)
-            supported = re.search("[- ]", value) or _names_card(left)
+            separated = re.search("[- ]", value) and "  " not in value
+            supported = separated or _names_card(left)
             yield Finding(Kind.CARD, start, start + len(value), 80 if supported else 60, "card")
         elif grouped:
             value = max(grouped, key=len)
@@ -247,7 +254,7 @@ def _names_card(left: str) -> bool:
 def _licenses(text: str):
     for m in _matches(LICENSE, text):
         named = "면허" in text[max(0, m.start() - 32) : m.start()]
-        separated = len(re.findall("[- ]", m.group())) == 3
+        separated = len(re.findall("[- ]+", m.group())) == 3 and "  " not in m.group()
         score = 80 if named else 60 if separated else 40
         yield Finding(Kind.DRIVER_LICENSE, m.start(), m.end(), score, "driver_license")
 
@@ -264,8 +271,10 @@ def _passports(text: str):
 
 def _accounts(text: str):
     """점수는 단어가 있을 때의 값이다. 단어가 없으면 고를 때 낮춘다."""
-    for m in _matches(ACCOUNT, text):
-        yield Finding(Kind.ACCOUNT, m.start(), m.end(), 70 if "-" in m.group() else 60, "account")
+    for pattern in [ACCOUNT, *SPACED_ACCOUNTS]:
+        for m in _matches(pattern, text):
+            separated = not m.group().isdigit() and "  " not in m.group()
+            yield Finding(Kind.ACCOUNT, m.start(), m.end(), 70 if separated else 60, "account")
 
 
 def _judge_account(text: str, finding: Finding, chosen: list[Finding]) -> Finding | None:
@@ -274,6 +283,8 @@ def _judge_account(text: str, finding: Finding, chosen: list[Finding]) -> Findin
         return None
     if _has_account_on_left(text, finding, chosen):
         return finding
+    if " " in text[start:end]:
+        return None  # 띄어 쓴 번호는 앞에 단어가 있어야 한다.
     if OTHER_NUMBER.search(text[max(0, start - 32) : start]):
         return None
     if ACCOUNT_AFTER.match(text, end):

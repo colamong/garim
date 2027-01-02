@@ -4,7 +4,18 @@
 공식 문서는 찾지 못했다. 확인 번호의 계산식은 공개되지 않아 형식만 본다.
 """
 
-from garim.detectors.base import Answer, Hit, NumberMatcher, Undecided, Window, digits
+import re
+
+from garim.detectors.base import (
+    SEPARATOR,
+    Answer,
+    Hit,
+    NumberMatcher,
+    Undecided,
+    Window,
+    grouped,
+    is_separated,
+)
 from garim.detectors.context import last_position
 from garim.model import Kind, Policy
 
@@ -14,17 +25,13 @@ PLAIN_SCORE = 40
 SEPARATED_SCORE = 60
 NAMED_SCORE = 80
 
-_SEPARATED_LENGTH = 15
+_GROUP_COUNT = 4
 _MATCHER = NumberMatcher(
     {
         "driver_license": [
             [["1", "[1-9]"], ["2", "[0-8]"]],
-            "[- ]?",
-            *digits(2),
-            "[- ]?",
-            *digits(6),
-            "[- ]?",
-            *digits(2),
+            *SEPARATOR,
+            *grouped(2, 6, 2),
         ]
     }
 )
@@ -38,9 +45,10 @@ class DriverLicenseDetector:
         found = _MATCHER.match(w)
         if isinstance(found, Undecided):
             return found
-        length = found.end()
+        value = found.group()
         if last_position(w.left, CONTEXT_WORDS) >= 0:
             score = NAMED_SCORE
         else:
-            score = SEPARATED_SCORE if length == _SEPARATED_LENGTH else PLAIN_SCORE
-        return Hit(length, score, "driver_license")
+            fully = is_separated(value) and len(re.split("[- ]+", value)) == _GROUP_COUNT
+            score = SEPARATED_SCORE if fully else PLAIN_SCORE
+        return Hit(len(value), score, "driver_license")

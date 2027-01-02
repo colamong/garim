@@ -115,8 +115,26 @@ _NOT_JOINED_ON_RIGHT = r"(?![0-9A-Za-z])(?![-.][0-9])"
 DIGIT_JOINERS = frozenset("-.")
 
 
+# 번호의 묶음 사이. 하이픈 하나(양옆 한 칸까지)나 공백 두 칸까지 온다.
+# 같은 글자를 두 가지로 읽을 수 있으면 정규식이 되짚느라 느려지므로 첫 글자로 갈래를 나눈다.
+SEPARATORS: Sequence[Shape] = (["-", " ?"], [" ", "-?", " ?"])
+SEPARATOR: Shape = [[*SEPARATORS, []]]
+_COLUMN_GAP = "  "
+
+
 def digits(count: int) -> list[str]:
     return ["[0-9]"] * count
+
+
+def grouped(*sizes: int) -> Shape:
+    """자릿수대로 나눠 적은 번호."""
+    first, *rest = sizes
+    return digits(first) + [item for size in rest for item in (*SEPARATOR, *digits(size))]
+
+
+def is_separated(value: str) -> bool:
+    """한 번호로 나눠 적었는지. 두 칸을 띄우면 표의 칸 사이일 수 있어 근거로 보지 않는다."""
+    return not DIGITS.issuperset(value) and _COLUMN_GAP not in value
 
 
 class NumberMatcher:
@@ -126,6 +144,7 @@ class NumberMatcher:
         forms = "|".join(f"(?P<{name}>{full(shape)})" for name, shape in shapes.items())
         self._full = re.compile(f"(?:{forms}){_NOT_JOINED_ON_RIGHT}")
         self._prefix = re.compile("|".join(prefix(shape) for shape in shapes.values()))
+        self._longest = max(map(longest, shapes.values()))
 
     def match(self, w: Window) -> re.Match[str] | Undecided:
         if joined_on_left(w.left):
@@ -133,9 +152,9 @@ class NumberMatcher:
         found = self._full.match(w.text)
         if found is not None:
             return found if w.at_end or _right_edge_is_known(w.text, found.end()) else WAIT
-        if not w.at_end and self._prefix.fullmatch(w.text):
-            return WAIT
-        return NO
+        # 가장 긴 번호보다 글자가 많으면 더 받아도 번호가 되지 않는다.
+        may_grow = not w.at_end and len(w.text) <= self._longest
+        return WAIT if may_grow and self._prefix.fullmatch(w.text) else NO
 
 
 def joined_on_left(left: str) -> bool:
@@ -155,6 +174,11 @@ def full(shape: Shape) -> str:
     return "".join(
         item if isinstance(item, str) else f"(?:{'|'.join(map(full, item))})" for item in shape
     )
+
+
+def longest(shape: Shape) -> int:
+    """`shape`에 맞는 문자열의 최대 길이."""
+    return sum(1 if isinstance(item, str) else max(map(longest, item)) for item in shape)
 
 
 def prefix(shape: Shape) -> str:

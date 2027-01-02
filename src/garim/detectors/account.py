@@ -1,7 +1,8 @@
 """계좌번호. 옆에 관련 단어가 있거나 은행이 쓰는 묶음으로 나뉜 번호를 가린다.
 
 10~14자리는 나무위키 「계좌번호」와 은행별 형식을 정리한 글에서 확인했다. 은행 공식 문서는
-찾지 못했다. 은행마다 묶음이 달라 단어가 있으면 `-`의 위치는 보지 않는다.
+찾지 못했다. 은행마다 묶음이 달라 단어가 있으면 `-`의 위치는 보지 않는다. 띄어 쓴 숫자는 금액이나
+날짜일 수 있어, 단어가 앞에 있고 은행의 묶음과 맞을 때만 계좌로 본다.
 """
 
 import re
@@ -16,6 +17,8 @@ from garim.detectors.base import (
     NumberMatcher,
     Undecided,
     Window,
+    grouped,
+    is_separated,
 )
 from garim.detectors.context import (
     FollowingWords,
@@ -41,8 +44,6 @@ SEPARATED_SCORE = 70
 
 _NEXT_DIGIT = ["-?", "[0-9]"]
 _OPTIONAL_DIGIT = [[_NEXT_DIGIT, []]]
-_MATCHER = NumberMatcher({"account": ["[0-9]", *_NEXT_DIGIT * 9, *_OPTIONAL_DIGIT * 4]})
-
 # 은행이 쓰는 묶음 중 송장(4-4-4)·등기(5-4-4)·사업자번호(3-2-5)와 겹치지 않는 것
 _BANK_GROUPS = (
     *((3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6)),
@@ -50,6 +51,12 @@ _BANK_GROUPS = (
 )
 _BANK_GROUPED = re.compile(
     "|".join("-".join(f"[0-9]{{{size}}}" for size in sizes) for sizes in _BANK_GROUPS)
+)
+_MATCHER = NumberMatcher(
+    {
+        "account": ["[0-9]", *_NEXT_DIGIT * 9, *_OPTIONAL_DIGIT * 4],
+        "spaced": [[grouped(*sizes) for sizes in _BANK_GROUPS]],
+    }
 )
 
 # 묶음만으로 가릴 때는 번호 가까이에 이런 말이 있으면 다른 번호로 본다.
@@ -72,8 +79,12 @@ class AccountDetector:
         found = _MATCHER.match(w)
         if found is NO:
             return NO
+        evidence = _evidence(w)
+        candidate = w.text if found is WAIT else found.group()
+        if evidence < 0 and " " in candidate:
+            return NO
         # 다른 번호의 이름표가 붙은 번호는 붙잡지 않는다.
-        evidence, other_name = _evidence(w), last_other_number_name(w.left)
+        other_name = last_other_number_name(w.left)
         close = len(w.left) - OTHER_NAME_REACH
         if other_name >= 0 and other_name >= min(evidence, close):
             return NO
@@ -90,7 +101,7 @@ class AccountDetector:
                     near
                 )
                 return Hit(len(value), GROUPED_SCORE, "account") if is_bank_number else NO
-        score = SEPARATED_SCORE if "-" in value else PLAIN_SCORE
+        score = SEPARATED_SCORE if is_separated(value) else PLAIN_SCORE
         return Hit(len(value), score, "account")
 
 
