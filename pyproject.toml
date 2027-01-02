@@ -28,6 +28,9 @@ classifiers = [
 Homepage = "https://github.com/colamong/garim"
 Changelog = "https://github.com/colamong/garim/blob/main/CHANGELOG.md"
 
+[project.optional-dependencies]
+litellm = ["litellm[proxy]>=1.116.0"]
+
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
