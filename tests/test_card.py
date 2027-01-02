@@ -164,6 +164,9 @@ def test_last_group_of_a_longer_card_does_not_remain(number):
         ("4111 1111 1111 1111 30원", f"{LABEL} 30원"),
         ("4111 1111 1111 1111 1234", f"{LABEL} 1234"),
         ("5555 5555 5555 4444 123", f"{LABEL} 123"),  # 19자리를 쓰지 않는 카드
+        ("4111-1111-1111-1111 - 123원", f"{LABEL} - 123원"),
+        ("4111 1111 1111 1111  123원", f"{LABEL}  123원"),
+        ("카드 4111-1111-1111-1112 - 123원", f"카드 {LABEL} - 123원"),
     ],
 )
 def test_number_after_a_card_is_not_its_last_group(text, expected):

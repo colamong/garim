@@ -49,6 +49,6 @@ class DriverLicenseDetector:
         if last_position(w.left, CONTEXT_WORDS) >= 0:
             score = NAMED_SCORE
         else:
-            fully = is_separated(value) and len(re.split("[- ]+", value)) == _GROUP_COUNT
+            fully = is_separated(value) and len(re.split("[- ]", value)) == _GROUP_COUNT
             score = SEPARATED_SCORE if fully else PLAIN_SCORE
         return Hit(len(value), score, "driver_license")

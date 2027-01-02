@@ -11,13 +11,16 @@ from garim.detectors.base import (
     DIGITS,
     LEFT_CONTEXT,
     NO,
+    SEPARATORS,
     WAIT,
     Answer,
     Hit,
     NumberMatcher,
+    Shape,
     Undecided,
     Window,
     grouped,
+    has_wide_gap,
     is_separated,
 )
 from garim.detectors.context import (
@@ -52,12 +55,18 @@ _BANK_GROUPS = (
 _BANK_GROUPED = re.compile(
     "|".join("-".join(f"[0-9]{{{size}}}" for size in sizes) for sizes in _BANK_GROUPS)
 )
-_MATCHER = NumberMatcher(
-    {
-        "account": ["[0-9]", *_NEXT_DIGIT * 9, *_OPTIONAL_DIGIT * 4],
-        "spaced": [[grouped(*sizes) for sizes in _BANK_GROUPS]],
-    }
-)
+_PLAIN: Shape = ["[0-9]", *_NEXT_DIGIT * 9, *_OPTIONAL_DIGIT * 4]
+# `2026 01 1500000`처럼 연·월·금액을 띄어 쓴 것과 모양이 같아 띄어 쓴 번호에서는 뺀다.
+_LIKE_MONTH_AND_AMOUNT = (4, 2, 7)
+_SPACED: Shape = [
+    [
+        grouped(*sizes, separator=[[*SEPARATORS]])
+        for sizes in _BANK_GROUPS
+        if sizes != _LIKE_MONTH_AND_AMOUNT
+    ]
+]
+_MATCHER = NumberMatcher({"account": _PLAIN})
+_NAMED_MATCHER = NumberMatcher({"spaced": _SPACED, "account": _PLAIN})
 
 # 묶음만으로 가릴 때는 번호 가까이에 이런 말이 있으면 다른 번호로 본다.
 _ANY_NUMBER_NAME = re.compile("번호|코드|접수|예약|문의|주문|배송|택배|물류|송장|등기|반품")
@@ -76,12 +85,14 @@ class AccountDetector:
     first = DIGITS
 
     def match(self, w: Window, policy: Policy) -> Answer:
-        found = _MATCHER.match(w)
+        found = _NAMED_MATCHER.match(w)
         if found is NO:
             return NO
         evidence = _evidence(w)
-        candidate = w.text if found is WAIT else found.group()
-        if evidence < 0 and " " in candidate:
+        plain = _MATCHER.match(w)
+        if evidence < 0 or _is_only_next_to(plain, found):
+            found = plain
+        if found is NO:
             return NO
         # 다른 번호의 이름표가 붙은 번호는 붙잡지 않는다.
         other_name = last_other_number_name(w.left)
@@ -103,6 +114,13 @@ class AccountDetector:
                 return Hit(len(value), GROUPED_SCORE, "account") if is_bank_number else NO
         score = SEPARATED_SCORE if is_separated(value) else PLAIN_SCORE
         return Hit(len(value), score, "account")
+
+
+def _is_only_next_to(plain: re.Match[str] | Undecided, longer: re.Match[str] | Undecided) -> bool:
+    """`longer`가 끝난 번호 뒤에 넓게 떨어진 다른 숫자까지 이은 것인지."""
+    if isinstance(plain, Undecided) or isinstance(longer, Undecided):
+        return False
+    return has_wide_gap(longer.group()[plain.end() :])
 
 
 def _evidence(w: Window) -> int:

@@ -16,6 +16,7 @@ from garim.detectors.base import (
     Shape,
     Window,
     digits,
+    has_wide_gap,
     is_separated,
 )
 from garim.detectors.context import (
@@ -97,9 +98,10 @@ class CardDetector:
                 value = found.group()
                 if _passes_luhn(value.replace("-", "").replace(" ", "")):
                     valid_length = valid_length or len(value)
-                if _is_grouped(value):
+                # 카드 묶음이 더 이어지면 마지막 묶음이 남지 않게 함께 가린다.
+                extra = value[max(valid_length, grouped_length) or len(value) :]
+                if _is_grouped(value) and not has_wide_gap(extra):
                     grouped_length = len(value)
-        # 카드 묶음이 더 이어지면 마지막 묶음이 남지 않게 함께 가린다.
         length = max(valid_length, grouped_length)
         if not valid_length:
             return _match_mistyped(w, length) if length else NO
@@ -126,7 +128,7 @@ def _name_before(left: str) -> int:
 
 
 def _is_grouped(value: str) -> bool:
-    return max(map(len, re.split("[- ]", value))) <= _LONGEST_GROUP
+    return max(map(len, re.split("[- ]+", value))) <= _LONGEST_GROUP
 
 
 def _passes_luhn(number: str) -> bool:

@@ -19,6 +19,7 @@ WORD_START = "(?<![0-9A-Za-z])"
 BEFORE = rf"{WORD_START}(?<![0-9][-.])"
 AFTER = r"(?![0-9A-Za-z])(?![-.][0-9])"
 G = "(?:| |  | ?- ?)"  # 번호의 묶음 사이
+WIDE = re.compile("[- ][- ]")  # 다른 값과의 사이일 수 있는 간격
 S = rf"(?:\.|{G})"
 
 RRN = re.compile(rf"{BEFORE}(\d\d)(\d\d)(\d\d)({G})([1-8])(\d{{5}})(\d){AFTER}", re.ASCII)
@@ -88,8 +89,8 @@ BANK_GROUPS = re.compile(
     re.ASCII,
 )
 SPACED_ACCOUNTS = [
-    re.compile(BEFORE + G.join(rf"\d{{{n}}}" for n in sizes) + AFTER, re.ASCII)
-    for sizes in [(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6), (4, 2, 7), (3, 6, 5), (3, 4, 4, 2)]
+    re.compile(BEFORE + "(?:  ?| ?- ?)".join(rf"\d{{{n}}}" for n in sizes) + AFTER, re.ASCII)
+    for sizes in [(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6), (3, 6, 5), (3, 4, 4, 2)]
 ]
 LINK = r"번?[은는이가을를도의]? ?\(?"
 BANKS_AFTER = "|".join(
@@ -128,7 +129,10 @@ def reference_scan(text: str, policy: Policy) -> tuple[Finding, ...]:
         *_ips(plain),
     ]
     order = list(Kind)
-    candidates.sort(key=lambda f: (f.start, order.index(f.kind), f.end))
+    # 계좌는 긴 후보부터 본다. 띄어 쓴 긴 후보는 앞에 단어가 없으면 짧은 후보로 넘어간다.
+    candidates.sort(
+        key=lambda f: (f.start, order.index(f.kind), -f.end if f.kind is Kind.ACCOUNT else f.end)
+    )
 
     chosen: list[Finding] = []
     for finding in candidates:
@@ -194,7 +198,7 @@ def _rrns(text: str, policy: Policy):
             expected = (expected + 2) % 10
 
         score = 40
-        score += 20 if separator.strip() or separator == " " else 0
+        score += 20 if len(separator) == 1 else 0
         score += 30 if RRN_WORDS.search(text[max(0, m.start() - 32) : m.start()]) else 0
         if int(check) == expected:
             score += 20
@@ -206,7 +210,7 @@ def _rrns(text: str, policy: Policy):
 def _phones(text: str):
     for rule, pattern in PHONES:
         for m in _matches(pattern, text):
-            separated = re.search("[-. ()]", m.group()) and "  " not in m.group()
+            separated = re.search("[-. ()]", m.group()) and not WIDE.search(m.group())
             yield Finding(Kind.PHONE, m.start(), m.end(), 80 if separated else 60, rule)
 
 
@@ -221,12 +225,13 @@ def _cards(text: str):
         valid = [value for value in values if _luhn(value)]
         grouped = [v for v in values if all(len(part) <= 6 for part in re.split("[- ]+", v))]
         if valid:
-            value = max([min(valid, key=len), *grouped], key=len)
-            separated = re.search("[- ]", value) and "  " not in value
+            shortest = min(valid, key=len)
+            value = max([shortest, *_without_wide_extension(shortest, grouped)], key=len)
+            separated = re.search("[- ]", value) and not WIDE.search(value)
             supported = separated or _names_card(left)
             yield Finding(Kind.CARD, start, start + len(value), 80 if supported else 60, "card")
         elif grouped:
-            value = max(grouped, key=len)
+            value = max(_without_wide_extension(min(grouped, key=len), grouped), key=len)
             # 다른 번호 이름을 지우고 남은 오른쪽에 카드라는 말이 있어야 한다.
             *_, nearest = OTHER_NUMBER.split(left)
             named = _names_card(nearest)
@@ -242,6 +247,10 @@ def _luhn(value: str) -> bool:
     return (sum(numbers[-1::-2]) + sum(LUHN_DOUBLED[n] for n in numbers[-2::-2])) % 10 == 0
 
 
+def _without_wide_extension(shortest: str, values: list[str]) -> list[str]:
+    return [v for v in values if not WIDE.search(v[len(shortest) :])]
+
+
 def _names_card(left: str) -> bool:
     """다른 뜻의 말을 지우고 남은 글에 카드라는 말이 있다."""
     if "카드" in re.sub(rf"(메모리|그래픽|포스트) ?카드|{OTHER_CARDS}", "", left):
@@ -254,7 +263,7 @@ def _names_card(left: str) -> bool:
 def _licenses(text: str):
     for m in _matches(LICENSE, text):
         named = "면허" in text[max(0, m.start() - 32) : m.start()]
-        separated = len(re.findall("[- ]+", m.group())) == 3 and "  " not in m.group()
+        separated = len(re.findall("[- ]", m.group())) == 3 and not WIDE.search(m.group())
         score = 80 if named else 60 if separated else 40
         yield Finding(Kind.DRIVER_LICENSE, m.start(), m.end(), score, "driver_license")
 
@@ -271,9 +280,12 @@ def _passports(text: str):
 
 def _accounts(text: str):
     """점수는 단어가 있을 때의 값이다. 단어가 없으면 고를 때 낮춘다."""
+    plain_ends = {m.start(): m.end() for m in _matches(ACCOUNT, text)}
     for pattern in [ACCOUNT, *SPACED_ACCOUNTS]:
         for m in _matches(pattern, text):
-            separated = not m.group().isdigit() and "  " not in m.group()
+            if m.start() in plain_ends and WIDE.search(text[plain_ends[m.start()] : m.end()]):
+                continue
+            separated = not m.group().isdigit() and not WIDE.search(m.group())
             yield Finding(Kind.ACCOUNT, m.start(), m.end(), 70 if separated else 60, "account")
 
 
@@ -341,7 +353,8 @@ def has_long_email(text: str) -> bool:
     plain = _plain_text(text)
     # `a@b.com+c@d`처럼 겹친 주소도 센다.
     local = rf"(?:[0-9A-Za-z._%+-]|{ESCAPED_PLUS})"
-    addresses = re.findall(rf"(?<![0-9A-Za-z._%+-])(?=({local}+@[0-9A-Za-z.-]*))", plain)
+    starts = rf"(?<![0-9A-Za-z._%+\-{ESCAPED_PLUS[-1]}])"
+    addresses = re.findall(rf"{starts}(?=({local}++@[0-9A-Za-z.-]*))", plain)
     return any(len(address) >= 64 for address in addresses)
 
 

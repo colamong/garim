@@ -119,26 +119,34 @@ DIGIT_JOINERS = frozenset("-.")
 # 같은 글자를 두 가지로 읽을 수 있으면 정규식이 되짚느라 느려지므로 첫 글자로 갈래를 나눈다.
 SEPARATORS: Sequence[Shape] = (["-", " ?"], [" ", "-?", " ?"])
 SEPARATOR: Shape = [[*SEPARATORS, []]]
-_COLUMN_GAP = "  "
+_WIDE_GAP = re.compile("[- ][- ]")
 
 
 def digits(count: int) -> list[str]:
     return ["[0-9]"] * count
 
 
-def grouped(*sizes: int) -> Shape:
+def grouped(*sizes: int, separator: Shape = SEPARATOR) -> Shape:
     """자릿수대로 나눠 적은 번호."""
     first, *rest = sizes
-    return digits(first) + [item for size in rest for item in (*SEPARATOR, *digits(size))]
+    return digits(first) + [item for size in rest for item in (*separator, *digits(size))]
 
 
 def is_separated(value: str) -> bool:
-    """한 번호로 나눠 적었는지. 두 칸을 띄우면 표의 칸 사이일 수 있어 근거로 보지 않는다."""
-    return not DIGITS.issuperset(value) and _COLUMN_GAP not in value
+    """한 번호로 나눠 적었는지. 넓게 벌어진 것은 근거로 보지 않는다."""
+    return not DIGITS.issuperset(value) and not has_wide_gap(value)
+
+
+def has_wide_gap(value: str) -> bool:
+    """표의 칸 사이나 `날짜 - 금액`처럼 다른 값과의 사이일 수 있게 벌어졌는지."""
+    return _WIDE_GAP.search(value) is not None
 
 
 class NumberMatcher:
-    """더 긴 번호의 일부가 아닌 번호를 찾는다. 이름표마다 모양이 하나다."""
+    """더 긴 번호의 일부가 아닌 번호를 찾는다. 이름표마다 모양이 하나다.
+
+    한 자리에 길이가 다른 모양이 맞을 수 있으면 긴 모양을 앞에 둔다.
+    """
 
     def __init__(self, shapes: Mapping[str, Shape]) -> None:
         forms = "|".join(f"(?P<{name}>{full(shape)})" for name, shape in shapes.items())
@@ -150,11 +158,13 @@ class NumberMatcher:
         if joined_on_left(w.left):
             return NO
         found = self._full.match(w.text)
-        if found is not None:
-            return found if w.at_end or _right_edge_is_known(w.text, found.end()) else WAIT
-        # 가장 긴 번호보다 글자가 많으면 더 받아도 번호가 되지 않는다.
-        may_grow = not w.at_end and len(w.text) <= self._longest
-        return WAIT if may_grow and self._prefix.fullmatch(w.text) else NO
+        if not w.at_end:
+            if found is not None and not _right_edge_is_known(w.text, found.end()):
+                return WAIT
+            # 가장 긴 번호보다 글자가 많으면 더 받아도 번호가 되지 않는다.
+            if len(w.text) <= self._longest and self._prefix.fullmatch(w.text):
+                return WAIT
+        return NO if found is None else found
 
 
 def joined_on_left(left: str) -> bool:
