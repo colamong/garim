@@ -135,16 +135,20 @@ class _ArgumentsMasker:
     """도구에 넘기는 JSON 문자열을 JSON으로 읽히게 가린다. 쓰는 법은 `StreamMasker`와 같다.
 
     `\\u0040`처럼 적은 글자는 풀어서 본다. 따옴표 없는 숫자를 가린 자리에는 따옴표를 붙인다.
+    `{`로 시작하지 않는 글은 JSON이 아니라서 따옴표를 붙이지 않는다.
     """
 
     def __init__(self, policy: Policy) -> None:
         self._masker = StreamMasker(policy)
         self._cut = ""  # 조각 끝에서 잘린 이스케이프
+        self._started = self._object = False  # 글이 왔는지, `{`로 시작했는지.
         self._minus = ""  # 문자열 밖의 음수 부호. 뒤의 숫자가 가려지면 함께 뺀다.
         self._quoted = self._escaped = False  # 내보낸 글의 끝이 문자열 안인지, `\\` 바로 뒤인지
 
     def feed(self, text: str) -> str:
         text = self._cut + text
+        self._object = self._object or (not self._started and text.lstrip()[:1] == "{")
+        self._started = self._started or bool(text.strip())
         cut = _CUT_ESCAPE.search(text)
         end = cut.start(1) if cut else len(text)
         self._cut = text[end:]
@@ -165,7 +169,7 @@ class _ArgumentsMasker:
                 self._quoted = not self._quoted
             elif token == "\\":
                 self._escaped = True
-            elif token[-1] == "]" and not self._quoted:
+            elif token[-1] == "]" and self._object and not self._quoted:
                 return f'"{token.removeprefix("-")}"'
             return token
 
@@ -202,12 +206,13 @@ def _whole(policy: Policy) -> Replace:
 
 
 def _unescape(found: re.Match[str]) -> str:
-    """풀어도 JSON이 깨지지 않는 글자만 푼다."""
+    """같은 글자를 한 가지로 적는다. 검출기는 줄바꿈을 `\\n`으로 안다."""
     if found[2]:
         return "/" if found[2] == "/" else found[0]
     char = chr(int(found[1], 16))
-    keep = char < " " or char in '"\\' or "\ud800" <= char <= "\udfff"
-    return found[0] if keep else char
+    if "\ud800" <= char <= "\udfff":  # 이모지의 반쪽
+        return found[0]
+    return json.dumps(char, ensure_ascii=False)[1:-1]
 
 
 def _has_tokens(value: Any) -> bool:

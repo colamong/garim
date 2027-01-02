@@ -256,12 +256,29 @@ def test_tool_arguments_stay_valid_json_however_they_are_written_or_split(seed):
 
 
 def test_tool_arguments_keep_everything_that_is_not_masked():
-    raw = (
-        r'{ "card":4111111111111111,"n" : 1.50, "s":"\ud83d\ude00 \u0022 \u005c \u0001 \/", "a":[]}'
-    )
+    raw = r'{ "card":4111111111111111,"n" : 1.50, "s":"\ud83d\ude00 \" \\ \u0001 \/", "a":[]}'
     request = {"input": [{"type": "function_call", "arguments": raw}]}
     masked = pre_call(request)["input"][0]["arguments"]
     assert masked == raw.replace("4111111111111111", '"[카드번호]"').replace(r"\/", "/")
+
+
+def test_every_way_to_write_a_character_gives_the_same_arguments():
+    pem = "-----BEGIN PRIVATE KEY-----\nYWJj\nZGVm\nZ2hp\n-----END PRIVATE KEY-----"
+    raw = json.dumps({"key": pem, "text": f'"{EMAIL}"\t{PHONE}'})
+    inside = "".join(f"\\u{ord(char):04x}" for char in pem)
+    spelled = raw.replace(json.dumps(pem)[1:-1], inside).replace(r"\"", r"\u0022")
+    assert json.loads(spelled) == json.loads(raw)
+    masked = []
+    for arguments in (raw, spelled, raw.replace(r"\n", r"\u000a").replace(r"\t", r"\u0009")):
+        request = {"input": [{"type": "function_call", "arguments": arguments}]}
+        masked.append(json.loads(pre_call(request)["input"][0]["arguments"]))
+    assert masked == [{"key": "[비밀값]", "text": '"[이메일]"\t[전화번호]'}] * 3
+
+
+@pytest.mark.parametrize("parts", [["[한글]"], ["[", "한글]"], ["send [한글]"]])
+def test_arguments_that_are_not_an_object_get_no_quotes(parts):
+    received = stream([*(chunk(tool_calls=call(p)) for p in parts), chunk(finish="tool_calls")])
+    assert joined(received, "arguments") == "".join(parts)
 
 
 def test_korean_written_as_escapes_still_names_the_number():
