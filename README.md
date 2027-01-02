@@ -66,6 +66,50 @@ pip install garim
 | `actions` | `LABEL`은 `[전화번호]`, `GENERALIZE`는 `[휴대전화]`처럼 넓은 뜻만 남김. 주민번호, 전화번호, 사설 IP만 지원 | `LABEL` |
 | `rrn_reform_date` | 주민번호 뒷자리가 임의 번호로 바뀐 날 | 2020-10-05 |
 
+## LiteLLM proxy에서 쓰기
+
+[LiteLLM](https://github.com/BerriAI/litellm) proxy의 가드레일로 쓰면 앱을 고치지 않고 입력과 응답을 가립니다. 스트리밍 응답은 모으지 않고 조각마다 가립니다.
+
+```bash
+pip install 'garim[litellm]'
+```
+
+```yaml
+# config.yaml
+guardrails:
+  - guardrail_name: garim
+    litellm_params:
+      guardrail: garim.litellm.GarimGuardrail
+      mode: [pre_call, post_call]  # 입력과 응답
+      default_on: true
+
+general_settings:
+  fail_startup_on_invalid_guardrail: true
+```
+
+마지막 줄을 꼭 넣으세요. 이 줄이 없으면 LiteLLM은 설정이 틀린 가드레일을 빼고 시작할 수 있습니다.
+
+정책을 바꾸려면 `config.yaml`과 같은 폴더에 클래스를 만들고 `guardrail: my_guardrail.PhoneGuardrail`로 가리킵니다.
+
+```python
+# my_guardrail.py
+from garim import Kind, Policy
+from garim.litellm import GarimGuardrail
+
+
+class PhoneGuardrail(GarimGuardrail):
+    policy = Policy(kinds={Kind.PHONE})
+```
+
+LiteLLM 1.116.0의 `/v1/chat/completions`, `/v1/completions`, `/v1/messages`, `/v1/responses`에서 확인했습니다. 답변뿐 아니라 생각(reasoning)과 도구 호출 인자도 가립니다. 가짜 LLM으로 잰 첫 글까지의 시간은 가드레일이 없을 때 54ms, garim을 켰을 때 58ms입니다. LiteLLM에 들어 있는 Presidio로 출력을 가리면 답변이 끝난 뒤인 1,514ms에 나옵니다. 조건은 [설계 문서](https://github.com/colamong/garim/blob/main/docs/design.md) 8.1절에 있습니다.
+
+- **로그:** 가드레일은 클라이언트와 LLM에 가는 글을 가립니다. LiteLLM이 따로 남기는 로그에는 원문이 들어갈 수 있습니다. `/v1/chat/completions`의 로그는 가려지지만 나머지 세 경로의 로그에는 원문이 남았습니다. 로그를 쓰면 `litellm_settings`에 `turn_off_message_logging: true`를 넣으세요. 그래도 `/v1/completions` 로그의 부가 정보(`hidden_params`)에는 응답 원문이 남았으니, 쓰는 로그를 직접 확인하세요.
+- **보지 않는 것:** 이미지·음성·파일, `user`와 `metadata`, 도구 정의. 실시간(realtime), A2A, MCP, 패스스루 경로.
+- **거부하는 것:** Gemini의 `streamGenerateContent`처럼 형태를 모르는 스트림은 그대로 흘리지 않고 오류로 끝냅니다. 같은 모델을 `/v1/chat/completions`로 부르면 됩니다.
+- **도구 호출:** 도구는 실제 값 대신 `[이메일]` 같은 표식을 받습니다. 입력만 가리려면 `mode: pre_call`로 쓰세요.
+- **`logprobs`:** 원문 토큰이 들어 있어 지웁니다.
+- **서명된 생각:** Anthropic의 생각 블록을 가리면 서명과 내용이 어긋납니다. 그 블록을 다음 요청에 다시 보내면 거부될 수 있습니다.
+
 ## 측정 결과
 
 <!-- bench:start -->
