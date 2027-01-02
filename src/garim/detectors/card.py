@@ -97,7 +97,8 @@ class CardDetector:
             if isinstance(found, re.Match):
                 value = found.group()
                 shortest = shortest or len(value)
-                if has_wide_gap(value[shortest:]):
+                # 좁게 쓴 번호 뒤에 넓게 떨어진 숫자는 다른 값이다.
+                if has_wide_gap(value[shortest:]) and not has_wide_gap(value[:shortest]):
                     continue
                 if _passes_luhn(value.replace("-", "").replace(" ", "")):
                     valid_length = valid_length or len(value)

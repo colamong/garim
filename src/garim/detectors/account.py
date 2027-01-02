@@ -56,17 +56,12 @@ _BANK_GROUPED = re.compile(
     "|".join("-".join(f"[0-9]{{{size}}}" for size in sizes) for sizes in _BANK_GROUPS)
 )
 _PLAIN: Shape = ["[0-9]", *_NEXT_DIGIT * 9, *_OPTIONAL_DIGIT * 4]
-# `2026 01 1500000`처럼 연·월·금액을 띄어 쓴 것과 모양이 같아 띄어 쓴 번호에서는 뺀다.
-_LIKE_MONTH_AND_AMOUNT = (4, 2, 7)
-_SPACED: Shape = [
-    [
-        grouped(*sizes, separator=[[*SEPARATORS]])
-        for sizes in _BANK_GROUPS
-        if sizes != _LIKE_MONTH_AND_AMOUNT
-    ]
-]
+_SPACED: Shape = [[grouped(*sizes, separator=[[*SEPARATORS]]) for sizes in _BANK_GROUPS]]
 _MATCHER = NumberMatcher({"account": _PLAIN})
 _NAMED_MATCHER = NumberMatcher({"spaced": _SPACED, "account": _PLAIN})
+
+# `2026 01 1500000`이나 `202601 12 150000`처럼 띄어 쓴 날짜와 금액은 은행의 묶음과 모양이 같다.
+_YEAR_MONTH = re.compile("(?:19|20)[0-9]{2}[- ]*(?:0[1-9]|1[0-2])[- ]")
 
 # 묶음만으로 가릴 때는 번호 가까이에 이런 말이 있으면 다른 번호로 본다.
 _ANY_NUMBER_NAME = re.compile("번호|코드|접수|예약|문의|주문|배송|택배|물류|송장|등기|반품")
@@ -90,7 +85,7 @@ class AccountDetector:
             return NO
         evidence = _evidence(w)
         plain = _MATCHER.match(w)
-        if evidence <= last_position(w.left, _MOVING_MONEY) or _is_only_next_to(plain, found):
+        if evidence < 0 or _has_other_value(found, plain):
             found = plain
         if found is NO:
             return NO
@@ -116,11 +111,13 @@ class AccountDetector:
         return Hit(len(value), score, "account")
 
 
-def _is_only_next_to(plain: re.Match[str] | Undecided, longer: re.Match[str] | Undecided) -> bool:
-    """`longer`가 끝난 번호 뒤에 넓게 떨어진 다른 숫자까지 이은 것인지."""
-    if isinstance(plain, Undecided) or isinstance(longer, Undecided):
+def _has_other_value(found: re.Match[str] | Undecided, plain: re.Match[str] | Undecided) -> bool:
+    """띄어 쓴 번호가 날짜와 금액이거나, 끝난 번호에 넓게 떨어진 숫자를 이은 것인지."""
+    if isinstance(found, Undecided):
         return False
-    return has_wide_gap(longer.group()[plain.end() :])
+    value = found.group()
+    end = len(value) if isinstance(plain, Undecided) else plain.end()
+    return _YEAR_MONTH.match(value) is not None or has_wide_gap(value[end:])
 
 
 def _evidence(w: Window) -> int:

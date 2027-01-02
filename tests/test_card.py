@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from garim import Kind, Policy, StreamMasker, mask, scan
@@ -136,6 +138,15 @@ def test_wrong_check_digit_needs_a_name_and_groups(text):
 )
 def test_not_a_card_number(text):
     assert mask(text, CARD_ONLY).text == text
+
+
+@pytest.mark.parametrize("gap", ["  ", " - "], ids=repr)
+@pytest.mark.parametrize("first", ["1111", "1112"])  # 앞 16자리가 Luhn에 맞는 것과 틀린 것
+def test_evenly_spread_longer_card(gap, first):
+    sixteen = "411111111111" + first
+    groups = [*re.findall("....", sixteen), card(sixteen, 19)[-3:]]
+
+    assert mask(gap.join(groups), CARD_ONLY).text == LABEL
 
 
 @pytest.mark.parametrize(

@@ -90,8 +90,9 @@ BANK_GROUPS = re.compile(
 )
 SPACED_ACCOUNTS = [
     re.compile(BEFORE + "(?:  ?| ?- ?)".join(rf"\d{{{n}}}" for n in sizes) + AFTER, re.ASCII)
-    for sizes in [(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6), (3, 6, 5), (3, 4, 4, 2)]
+    for sizes in [(3, 2, 6), (3, 3, 6), (4, 3, 6), (6, 2, 6), (4, 2, 7), (3, 6, 5), (3, 4, 4, 2)]
 ]
+YEAR_MONTH = re.compile("(?:19|20)[0-9][0-9][- ]*(?:0[1-9]|1[0-2])[- ]")
 LINK = r"번?[은는이가을를도의]? ?\(?"
 BANKS_AFTER = "|".join(
     word for word in ACCOUNT_WORDS.pattern.split("|") if word not in ("입금", "송금", "이체")
@@ -226,7 +227,8 @@ def _cards(text: str):
     for start, values in by_start.items():
         left = text[max(0, start - 32) : start]
         shortest = min(values, key=len)
-        values = [v for v in values if not WIDE.search(v[len(shortest) :])]
+        if not WIDE.search(shortest):
+            values = [v for v in values if not WIDE.search(v[len(shortest) :])]
         valid = [value for value in values if _luhn(value)]
         grouped = [v for v in values if all(len(part) <= 6 for part in re.split("[- ]+", v))]
         if valid:
@@ -285,6 +287,8 @@ def _accounts(text: str):
         for m in _matches(pattern, text):
             if m.start() in plain_ends and WIDE.search(text[plain_ends[m.start()] : m.end()]):
                 continue
+            if " " in m.group() and YEAR_MONTH.match(m.group()):
+                continue
             separated = not m.group().isdigit() and not WIDE.search(m.group())
             yield Finding(Kind.ACCOUNT, m.start(), m.end(), 70 if separated else 60, "account")
 
@@ -293,20 +297,10 @@ def _judge_account(text: str, finding: Finding, chosen: list[Finding]) -> Findin
     start, end = finding.start, finding.end
     if OTHER_NUMBER.search(text[max(0, start - 10) : start]):
         return None
-    on_left = _has_account_on_left(text, finding, chosen)
-    if " " in text[start:end]:
-        # 띄어 쓴 번호는 계좌나 은행 이름, 직전 계좌 뒤에 돈을 옮긴다는 말이 없어야 한다.
-        last = max(text.rfind(word, max(0, start - 32), start) for word in ("입금", "송금", "이체"))
-        names = [
-            max(0, start - 32) + m.start()
-            for m in ACCOUNT_WORDS.finditer(text[max(0, start - 32) : start])
-            if m.group() not in ("입금", "송금", "이체")
-        ]
-        if chosen and chosen[-1].kind is Kind.ACCOUNT and start - chosen[-1].end <= 32:
-            names.append(chosen[-1].end)
-        return finding if on_left and max(names, default=-1) > last else None
-    if on_left:
+    if _has_account_on_left(text, finding, chosen):
         return finding
+    if " " in text[start:end]:
+        return None  # 띄어 쓴 번호는 앞에 단어가 있어야 한다.
     if OTHER_NUMBER.search(text[max(0, start - 32) : start]):
         return None
     if ACCOUNT_AFTER.match(text, end):
