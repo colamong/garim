@@ -328,7 +328,9 @@ def _emails(text: str):
 def has_long_email(text: str) -> bool:
     """창 하나를 넘는 이메일. 앞 글자가 남을 수 있어 비교에서 뺀다(설계 5.2절)."""
     plain = _plain_text(text)
-    addresses = re.findall(r"[0-9A-Za-z._%+-]+@[0-9A-Za-z.-]*", plain)
+    # `a@b.com+c@d`처럼 겹친 주소도 센다.
+    local = rf"(?:[0-9A-Za-z._%+-]|{ESCAPED_PLUS})"
+    addresses = re.findall(rf"(?<![0-9A-Za-z._%+-])(?=({local}+@[0-9A-Za-z.-]*))", plain)
     return any(len(address) >= 64 for address in addresses)
 
 
